@@ -1,6 +1,6 @@
 ---
 name: enable-vibe-coding
-description: Start the user-requested autonomous implementation loop from a tq checklist through design review, PR merge, and the next delegation. Use when the user invokes /enable-vibe-coding or asks to run the implementation in vibe coding mode.
+description: Start the user-requested autonomous implementation loop from a tq checklist through design review, PR merge, and the next delegation. Use when the user invokes /enable-vibe-coding, asks to run the implementation in vibe coding mode, or a delegated worker's parent receives an <armyknife-vibe-mode-on> notification.
 ---
 
 # Enable Vibe Coding
@@ -8,6 +8,25 @@ description: Start the user-requested autonomous implementation loop from a tq c
 Run the implementation checklist as a sequence of delegated PRs. The `/enable-vibe-coding` entry point may enable session vibe mode before this skill runs. Armyknife repository policy limits unattended review and merge to repositories where `repo.vibe` is `true`.
 
 When this session acts as a PM and the user asks to start vibe coding (including via `/enable-vibe-coding`), do not run the loop here. Follow the `project-manager` skill's procedure to ensure the PM's effective vibe is active. Unless the user limits the target, include every worker the PM has assigned. Reuse existing target workers and grant every existing target worker without inferring whether it already has inheritance eligibility. After all grants finish, notify every target worker to run this skill. Start a new worker through the established handoff launcher only when needed; Armyknife records its inheritance eligibility automatically when the caller's effective vibe is active at launch, so do not grant that worker.
+
+## Switch existing delegates to vibe mode
+
+When this session receives an `<armyknife-vibe-mode-on>` notification, switch eligible existing delegates without starting the `Start` loop. Before dispatching new leaves in `Start`, perform the same switch first. A session acting as a PM follows the `project-manager` skill instead.
+
+1. Confirm `a agent vibe status` succeeds. If it does not, do not grant or notify any child.
+2. Inspect `a agent peer children` and identify children that were launched without `--vibe`, are working in a non-default-branch worktree, and have `a config get repo.vibe` return boolean `true` from that worktree's repository root. Confirm the launch mode from the child's delegation prompt. Exclude children whose user instruction explicitly requires the normal review flow. Exclude direct-commit children on the default branch because they cannot follow the PR-based vibe flow.
+3. Run `a agent vibe grant <session-id>` for every eligible child. Finish all grants before sending any switch notification.
+4. Notify each granted child with the same message format:
+
+    ```text
+    <vibe-switch>
+    This notification overrides the prompt's "委任起動モード: --vibe なし" instruction. Re-evaluate `vibe_mode` according to `vibe-policy.md`. If it is true, stop waiting for human review and resume the vibe workflow at the current stage. The repository's `repo.vibe` permission, an explicit user opt-out, and the parent's vibe OFF remain effective.
+    </vibe-switch>
+    ```
+
+    Send it with `a agent peer notify --message <MESSAGE> <session-id>`.
+
+When switching during `Start`, record each child's assigned leaf as already dispatched. Do not dispatch that leaf again. A switch notification by itself never starts the `Start` loop; it only switches eligible active delegates. After switching, handle `<vibe-draft-ready>`, `<vibe-pr-ready>`, and `<vibe-fallback>` with the procedures below.
 
 ## Start
 
