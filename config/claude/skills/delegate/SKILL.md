@@ -394,7 +394,7 @@ merge 保留のメッセージには、委任元からの連絡であること�
 
 通常委任の連絡条件、完了報告に含めるもの、送信手順は `scripts/prompt-template.md` が委任先のプロンプトに注入する。vibe 中の draft / PR 報告は `create-pr` skill の手順に従う。
 
-委任先から連絡が来るのは、前提の誤りが判明したとき、direct-commit モードで push まで終えたとき、`crit-approval-review` skill の手順で設計レビューを依頼する `<crit-design-review-request>` を送るとき、vibe 中に `<vibe-draft-ready>` / `<vibe-pr-ready>` を報告するとき、または `--vibe` で起動した委任先が `references/vibe-policy.md` に従って判定エラーや `<vibe-fallback>` を知らせるとき。設計レビューの依頼が届いたら `crit-design-review` skill に従う。vibe 報告の形式と委任元の対応手順は `enable-vibe-coding` skill を参照する。通常の委任では成果物の PR が残るため、完了報告は来ない。
+委任先から連絡が来るのは、前提の誤りが判明したとき、direct-commit モードで push まで終えたとき、`crit-approval-review` skill の手順で設計レビューを依頼する `<crit-design-review-request>` を送るとき、vibe 中に `<vibe-draft-ready>` / `<vibe-pr-ready>` を報告するとき、または `--vibe` で起動した委任先や `<vibe-switch>` を受け取った委任先が `references/vibe-policy.md` に従って判定エラーや `<vibe-fallback>` を知らせるとき。設計レビューの依頼が届いたら `crit-design-review` skill に従う。vibe 報告の形式と委任元の対応手順は `enable-vibe-coding` skill を参照する。通常の委任では成果物の PR が残るため、完了報告は来ない。
 
 ## 委任後に前提の誤りが判明した場合
 
