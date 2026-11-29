@@ -185,7 +185,7 @@ approve review を投稿する前に `gh pr view <pr> --json author --jq '.autho
 
 1. 対象 Renovate PR の head SHA と `gh pr diff <pr>` の内容を triage findings に記録する。`delegate` skill の launcher を `--vibe --branch <renovate-branch>` で起動し、`commit` skill に従って既存 Renovate branch に直接 commit・push するよう依頼する。`--from` と `create-pr` の `resolve-base --no-stack` は使わない。既存 PR の title / body は変更しない。
 2. delegate の `<vibe-pr-ready>` を `enable-vibe-coding` skill の Renovate fix 手順に従って受け取る。checklist item ID は `none` とする。triage 時の head SHA から delegate の head SHA までの差分と、Renovate PR 全体の差分をレビューする。Renovate PR の現在の head が報告された delegate head と一致し、required checks が通ってから同じ Renovate PR を approve・merge する。
-3. approve review は Step 5 の `crit-triage --vibe-approve` の手順で投稿し、`a gh pr-merge` で対象 Renovate PR をマージする。required checks が失敗した場合は、原因を含めて修正 delegate を再度起動する。マージ後は delegate skill に従って default branch の CI が green になることを確認する。
+3. approve review は Step 5 の `crit-triage --vibe-approve` の手順で投稿し、`a gh pr-merge` で対象 Renovate PR をマージする。required checks が失敗した場合は、失敗内容を active delegate に伝えて修正後の report を待つ。別の delegate を起動する場合は、既存 worktree が解放済みであることを確認する。マージ後は delegate skill に従って default branch の CI が green になることを確認する。
 4. 初回 triage で記録した Renovate head SHA が delegate head の祖先でない場合、または triage 済みの Renovate 変更が現在の PR 全体 diff に含まれていない場合は、最新 diff を再トリアージしてから merge する。レビューと required checks が完了するまで PR を未処理として順序依存 gate を維持する。Renovate PR 自体をマージした後は通常の処理済み条件に従い、後続 PR の gate を解除する。
 
 各 PR の処理 (merge、delegate、todo、proposal) が終わるたびに PR 一覧へ戻り、新規・未処理の PR を続ける。`vibe_mode` が false の場合は、以下の crit 承認手順を使う。
