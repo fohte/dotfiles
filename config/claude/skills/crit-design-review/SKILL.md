@@ -17,7 +17,7 @@ description: Use this skill when a delegated implementation session sends a `<cr
 
 ## vibe の委任先から依頼が来た場合
 
-`--vibe` で起動した委任先や `<vibe-switch>` 通知を受けた委任先は vibe が有効なら crit を使わないので、依頼が来たこと自体が、委任先が通常フローに落ちた印である。この依頼に完了通知で応えると、委任先は人間のレビュー待ちに入って止まる。依頼元が `--vibe` で起動されているか切り替え通知を受けており、対象 repo の `vibe_mode` (`~/.agents/skills/delegate/references/vibe-policy.md`) が今も true なら、以下の手順を行わない。代わりに、`<vibe-fallback>` を受けたときと同じく `enable-vibe-coding` skill の「When something goes wrong」に従い、判定し直すよう委任先に通知する。
+`--vibe` で起動した委任先や `<vibe-switch>` 通知を受けた委任先は vibe が有効なら crit を使わないので、依頼が来たこと自体が、委任先が通常フローに落ちた印である。この依頼に完了通知で応えると、委任先は人間のレビュー待ちに入って止まる。依頼元が `--vibe` で起動されているか切り替え通知を受けており、ユーザーの明示的な opt-out がなく、対象 repo の `vibe_mode` (`~/.agents/skills/delegate/references/vibe-policy.md`) が今も true なら、以下の手順を行わない。代わりに、`<vibe-fallback>` を受けたときと同じく `enable-vibe-coding` skill の「When something goes wrong」に従い、判定し直すよう委任先に通知する。
 
 ## 手順
 
