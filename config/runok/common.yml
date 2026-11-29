@@ -672,7 +672,7 @@ rules:
   - deny: '*'
     when: 'shell.loop_kind in ["while", "until"]'
     message: 'while/until loops are fragile busy-wait polling.'
-    fix_suggestion: 'Use a native --watch/wait flag (gh pr checks --watch, kubectl wait, ...) or a deterministic polling command instead.'
+    fix_suggestion: 'Use a native --watch/wait flag (gh run watch -i 60, gh pr checks --watch, kubectl wait, ...) or a deterministic polling command instead.'
     tests:
       - deny: 'while true; do sleep 1; done'
       - deny: 'until curl -sf https://example.com; do sleep 1; done'
@@ -684,7 +684,7 @@ rules:
     when: >-
       args.size() != 1 || !args[0].matches('^([0-4](\\.[0-9]*)?|5(\\.0*)?|\\.[0-9]+)s?$')
     message: 'Only a single sleep duration of 5 seconds or less is allowed; longer sleeps block the session while they wait.'
-    fix_suggestion: 'Use a native --watch/wait flag (gh pr checks --watch, gh run watch, kubectl wait, ...), or run the command in the background and end the turn to wait for its completion notification. To check back later in Claude Code, use ScheduleWakeup.'
+    fix_suggestion: 'Use a native --watch/wait flag (gh pr checks --watch, gh run watch -i 60, kubectl wait, ...), or run the command in the background and end the turn to wait for its completion notification. To check back later in Claude Code, use ScheduleWakeup.'
     tests:
       - deny: 'sleep 10'
       - deny: 'sleep 1m'
