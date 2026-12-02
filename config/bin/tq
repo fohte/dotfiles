@@ -71,6 +71,7 @@ else
   ghq_root="$HOME/ghq"
 fi
 
+# Resolve ghq's configured root directly to avoid scanning every cloned repository.
 tq_repo="$ghq_root/github.com/fohte/tq"
 if [[ ! -d "$tq_repo" ]]; then
   tq_repo=$(ghq list -e -p fohte/tq)
@@ -85,7 +86,7 @@ fi
 # repo has some) would otherwise run on every call. `-f` still reads the file.
 # Assumes `tools.node` is a plain version string, not a table.
 mise_toml="$tq_repo/.mise.toml"
-node_cache="${XDG_CACHE_HOME:-$HOME/.cache}/tq-wrapper/node"
+node_cache="$HOME/.cache/tq-wrapper/node"
 cached_mise_toml=''
 cached_node_bin=''
 if [[ -r "$node_cache" ]]; then
@@ -95,14 +96,18 @@ if [[ -r "$node_cache" ]]; then
   } < "$node_cache"
 fi
 
-if [[ "$cached_mise_toml" == "$mise_toml" && -x "$cached_node_bin" && ! "$mise_toml" -nt "$node_cache" ]]; then
+node_cache_tmp=''
+node_cache_stamp=''
+
+# Cache the binary path because pnpm's shim selects Node through PATH.
+if [[ -f "$mise_toml" && "$cached_mise_toml" == "$mise_toml" && "$node_cache" -nt "$mise_toml" && -x "$cached_node_bin" ]]; then
   node_bin=$cached_node_bin
 else
-  node_cache_tmp=''
   if mkdir -p "${node_cache%/*}"; then
-    # Keep updates during a slow lookup newer than this cache entry.
-    if ! node_cache_tmp=$(mktemp "$node_cache.XXXXXX"); then
-      echo 'tq: unable to create the Node cache; continuing without caching.' >&2
+    if node_cache_stamp=$(mktemp "$node_cache.stamp.XXXXXX"); then
+      trap '[[ -z "$node_cache_tmp" ]] || rm -f "$node_cache_tmp" || true; [[ -z "$node_cache_stamp" ]] || rm -f "$node_cache_stamp" || true' EXIT
+    else
+      echo 'tq: unable to create the Node cache timestamp; continuing without caching.' >&2
     fi
   else
     echo 'tq: unable to create the Node cache directory; continuing without caching.' >&2
@@ -115,17 +120,29 @@ else
     exit 1
   fi
 
-  if [[ -n "$node_cache_tmp" ]]; then
-    if ! printf '%s\n%s\n' "$mise_toml" "$node_bin" > "$node_cache_tmp"; then
-      echo 'tq: unable to write the Node cache; continuing without caching.' >&2
-      rm -f "$node_cache_tmp" || true
-    elif ! mv "$node_cache_tmp" "$node_cache"; then
-      echo 'tq: unable to save the Node cache; continuing without caching.' >&2
-      rm -f "$node_cache_tmp" || true
+  if [[ -n "$node_cache_stamp" ]]; then
+    if node_cache_tmp=$(mktemp "$node_cache.XXXXXX"); then
+      if ! printf '%s\n%s\n' "$mise_toml" "$node_bin" > "$node_cache_tmp"; then
+        echo 'tq: unable to write the Node cache; continuing without caching.' >&2
+      elif ! touch -r "$node_cache_stamp" "$node_cache_tmp"; then
+        echo 'tq: unable to set the Node cache timestamp; continuing without caching.' >&2
+      elif ! mv "$node_cache_tmp" "$node_cache"; then
+        echo 'tq: unable to save the Node cache; continuing without caching.' >&2
+      else
+        node_cache_tmp=''
+      fi
+    else
+      echo 'tq: unable to create the Node cache; continuing without caching.' >&2
     fi
   fi
 fi
 
 PATH="${node_bin%/*}:$PATH"
+
+if [[ -n "$node_cache_tmp" || -n "$node_cache_stamp" ]]; then
+  [[ -z "$node_cache_tmp" ]] || rm -f "$node_cache_tmp" || true
+  [[ -z "$node_cache_stamp" ]] || rm -f "$node_cache_stamp" || true
+  trap - EXIT
+fi
 
 exec "$real_tq" "$@"
