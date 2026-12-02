@@ -63,7 +63,18 @@ export TQ_API_URL='https://tq.fohte.net'
 
 # The CLI loads the tq repo's `.ts` sources, which only the Node pinned by that
 # repo can run, while the pnpm shim uses whichever `node` PATH resolves.
-tq_repo=$(ghq list -e -p fohte/tq)
+if [[ -n "${GHQ_ROOT:-}" ]]; then
+  ghq_root=$GHQ_ROOT
+elif ghq_root=$(git config --path --get ghq.root); then
+  :
+else
+  ghq_root="$HOME/ghq"
+fi
+
+tq_repo="$ghq_root/github.com/fohte/tq"
+if [[ ! -d "$tq_repo" ]]; then
+  tq_repo=$(ghq list -e -p fohte/tq)
+fi
 if [[ -z "$tq_repo" ]]; then
   echo 'tq: fohte/tq is not cloned; the CLI needs its sources.' >&2
   echo "Run 'ghq get fohte/tq'." >&2
@@ -73,7 +84,33 @@ fi
 # MISE_NO_CONFIG skips the cwd's config, whose [env] `exec()` entries (the tq
 # repo has some) would otherwise run on every call. `-f` still reads the file.
 # Assumes `tools.node` is a plain version string, not a table.
-node_version=$(MISE_NO_CONFIG=1 mise config get -f "$tq_repo/.mise.toml" tools.node)
-PATH="$(MISE_NO_CONFIG=1 mise where "node@$node_version")/bin:$PATH"
+mise_toml="$tq_repo/.mise.toml"
+node_cache="${XDG_CACHE_HOME:-$HOME/.cache}/tq-wrapper/node"
+cached_mise_toml=''
+cached_node_bin=''
+if [[ -r "$node_cache" ]]; then
+  {
+    IFS= read -r cached_mise_toml || true
+    IFS= read -r cached_node_bin || true
+  } < "$node_cache"
+fi
+
+if [[ "$cached_mise_toml" == "$mise_toml" && -x "$cached_node_bin" && ! "$mise_toml" -nt "$node_cache" ]]; then
+  node_bin=$cached_node_bin
+else
+  node_version=$(MISE_NO_CONFIG=1 mise config get -f "$mise_toml" tools.node)
+  node_bin="$(MISE_NO_CONFIG=1 mise where "node@$node_version")/bin/node"
+  if [[ ! -x "$node_bin" ]]; then
+    echo "tq: Node for version $node_version is not executable at $node_bin." >&2
+    exit 1
+  fi
+
+  mkdir -p "${node_cache%/*}"
+  node_cache_tmp=$(mktemp "$node_cache.XXXXXX")
+  printf '%s\n%s\n' "$mise_toml" "$node_bin" > "$node_cache_tmp"
+  mv "$node_cache_tmp" "$node_cache"
+fi
+
+PATH="${node_bin%/*}:$PATH"
 
 exec "$real_tq" "$@"
