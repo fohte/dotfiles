@@ -9,11 +9,35 @@ if [ -z "$TMUX_SERVER_PID" ]; then
   exit 0
 fi
 
+# Reuse continuum's process-count helpers for the same one-time saver selection.
+# shellcheck disable=SC1091
+source "$CONTINUUM_DIR/scripts/helpers.sh"
+
+just_started_tmux_server() {
+  local tmux_start_time
+  tmux_start_time="$(tmux display-message -p -F '#{start_time}')"
+  local restore_max_delay
+  restore_max_delay="$(get_tmux_option '@continuum-restore-max-delay' '10')"
+  [ -z "$tmux_start_time" ] || [ "$tmux_start_time" -gt "$(($(date +%s) - restore_max_delay))" ]
+}
+
+another_tmux_server_running() {
+  if just_started_tmux_server; then
+    another_tmux_server_running_on_startup
+  else
+    [ "$(number_tmux_processes_except_current_server)" -gt "$(number_current_server_client_processes)" ]
+  fi
+}
+
 server_start_time="$(tmux display-message -p -F '#{start_time}')"
 restore_max_delay="$(tmux show-option -gqv @continuum-restore-max-delay)"
 restore_max_delay="${restore_max_delay:-10}"
 if [ -z "$server_start_time" ] || [ "$server_start_time" -gt "$(($(date +%s) - restore_max_delay))" ]; then
   "$CONTINUUM_DIR/scripts/continuum_restore.sh" >> "$LOG_FILE" 2>&1 &
+fi
+
+if another_tmux_server_running; then
+  exit 0
 fi
 
 if [ -z "$(tmux show-option -gqv @continuum-save-last-timestamp)" ]; then
