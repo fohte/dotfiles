@@ -29,6 +29,13 @@ reviewers:
       - self-review/references/_common.md
       - self-review/references/behavior.md
 
+  performance:
+    always: true
+    definition: self-review-performance.md
+    references:
+      - self-review/references/_common.md
+      - self-review/references/performance.md
+
   structure:
     always: true
     definition: self-review-structure.md
