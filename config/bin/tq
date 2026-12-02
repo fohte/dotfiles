@@ -98,6 +98,16 @@ fi
 if [[ "$cached_mise_toml" == "$mise_toml" && -x "$cached_node_bin" && ! "$mise_toml" -nt "$node_cache" ]]; then
   node_bin=$cached_node_bin
 else
+  node_cache_tmp=''
+  if mkdir -p "${node_cache%/*}"; then
+    # Keep updates during a slow lookup newer than this cache entry.
+    if ! node_cache_tmp=$(mktemp "$node_cache.XXXXXX"); then
+      echo 'tq: unable to create the Node cache; continuing without caching.' >&2
+    fi
+  else
+    echo 'tq: unable to create the Node cache directory; continuing without caching.' >&2
+  fi
+
   node_version=$(MISE_NO_CONFIG=1 mise config get -f "$mise_toml" tools.node)
   node_bin="$(MISE_NO_CONFIG=1 mise where "node@$node_version")/bin/node"
   if [[ ! -x "$node_bin" ]]; then
@@ -105,10 +115,15 @@ else
     exit 1
   fi
 
-  mkdir -p "${node_cache%/*}"
-  node_cache_tmp=$(mktemp "$node_cache.XXXXXX")
-  printf '%s\n%s\n' "$mise_toml" "$node_bin" > "$node_cache_tmp"
-  mv "$node_cache_tmp" "$node_cache"
+  if [[ -n "$node_cache_tmp" ]]; then
+    if ! printf '%s\n%s\n' "$mise_toml" "$node_bin" > "$node_cache_tmp"; then
+      echo 'tq: unable to write the Node cache; continuing without caching.' >&2
+      rm -f "$node_cache_tmp" || true
+    elif ! mv "$node_cache_tmp" "$node_cache"; then
+      echo 'tq: unable to save the Node cache; continuing without caching.' >&2
+      rm -f "$node_cache_tmp" || true
+    fi
+  fi
 fi
 
 PATH="${node_bin%/*}:$PATH"
