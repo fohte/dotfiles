@@ -152,9 +152,9 @@ if ! "${clean_env_args[@]}" "$claude_path" auth status > "$auth_status_file" 2> 
 fi
 jq -e '.loggedIn == true' \
   "$auth_status_file" > /dev/null || {
-    echo "Error: Claude draft review requires an active login." >&2
-    exit 3
-  }
+  echo "Error: Claude draft review requires an active login." >&2
+  exit 3
+}
 
 printf '{"mcpServers":{}}\n' > "$mcp_config_file"
 settings_json=$(jq -cn '{
