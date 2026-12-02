@@ -3,6 +3,7 @@
 CONTINUUM_DIR="$HOME/.config/tmux/plugins/tmux-continuum"
 RESURRECT_SAVE_SCRIPT="$HOME/.config/tmux/plugins/tmux-resurrect/scripts/save.sh"
 TMUX_SERVER_PID="$(printf '%s' "${TMUX:-}" | cut -d',' -f2)"
+LOG_FILE='/tmp/tmux-continuum-save-loop.log'
 auto_restore_max_delay_option='@continuum-restore-max-delay'
 auto_restore_max_delay_default=10
 auto_save_interval_option='@continuum-save-interval'
@@ -26,18 +27,20 @@ get_tmux_option() {
 }
 
 all_tmux_processes() {
-  local user_id
-  user_id="$(id -u)"
-  # The guard distinguishes server and client processes by their full command.
-  # shellcheck disable=SC2009
-  ps -u "$user_id" -o 'command pid' |
-    \grep '^tmux' |
-    \grep -v '^tmux source'
+  # Inspect full commands to distinguish `tmux source-file` clients from server processes.
+  pgrep -f '^tmux' |
+    while IFS= read -r pid; do
+      local command
+      command="$(ps -o command= -p "$pid")"
+      case "$command" in
+        'tmux source'*) continue ;;
+      esac
+      printf '%s %s\n' "$command" "$pid"
+    done
 }
 
 number_tmux_processes_except_current_server() {
-  all_tmux_processes |
-    \grep -vc " $TMUX_SERVER_PID$"
+  all_tmux_processes | \grep -vc " $TMUX_SERVER_PID$"
 }
 
 number_current_server_client_processes() {
@@ -66,14 +69,21 @@ another_tmux_server_running() {
   fi
 }
 
+log_failure() {
+  local operation="$1"
+  local output="$2"
+  printf '%s %s failed: %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$operation" "$output" >> "$LOG_FILE"
+}
+
 # Match continuum's startup-only restore behavior; sourcing tmux.conf later must not restore again.
 if just_started_tmux_server; then
-  "$CONTINUUM_DIR/scripts/continuum_restore.sh" > /dev/null 2>&1 &
-fi
-
-# Keep continuum's single-server policy so snapshots from separate servers cannot overwrite each other.
-if another_tmux_server_running; then
-  exit 0
+  (
+    if output="$("$CONTINUUM_DIR/scripts/continuum_restore.sh" 2>&1)"; then
+      :
+    else
+      log_failure 'automatic restore' "$output"
+    fi
+  ) > /dev/null 2>&1 &
 fi
 
 save_interval_minutes="$(get_tmux_option "$auto_save_interval_option" "$auto_save_interval_default")"
@@ -90,29 +100,47 @@ case "$last_save_timestamp" in
   '' | *[!0-9]*) last_save_timestamp=0 ;;
 esac
 now="$(date +%s)"
-elapsed_seconds=$((now - last_save_timestamp))
 if [ "$last_save_timestamp" -eq 0 ]; then
-  elapsed_seconds=0
-  tmux set-option -gq "$last_auto_save_option" "$now"
-elif [ "$elapsed_seconds" -gt "$save_interval_seconds" ]; then
-  elapsed_seconds=$save_interval_seconds
+  last_save_timestamp="$now"
+  if ! tmux set-option -gq "$last_auto_save_option" "$last_save_timestamp"; then
+    log_failure 'save timestamp initialization' 'tmux set-option failed'
+  fi
+fi
+sleep_seconds=$((last_save_timestamp + save_interval_seconds - now))
+if [ "$sleep_seconds" -le 0 ]; then
+  sleep_seconds=1
 fi
 
-while sleep 60; do
+while sleep "$sleep_seconds"; do
+  sleep_seconds="$save_interval_seconds"
   if ! kill -0 "$TMUX_SERVER_PID" 2> /dev/null; then
     break
   fi
 
   if ! tmux has-session 2> /dev/null; then
-    elapsed_seconds=0
     continue
   fi
 
-  elapsed_seconds=$((elapsed_seconds + 60))
-  if [ "$elapsed_seconds" -ge "$save_interval_seconds" ]; then
-    if "$RESURRECT_SAVE_SCRIPT" quiet > /dev/null 2>&1; then
-      tmux set-option -gq "$last_auto_save_option" "$(date +%s)"
-      elapsed_seconds=0
+  # Keep waiting so a surviving server can take over the shared snapshot.
+  if another_tmux_server_running; then
+    continue
+  fi
+
+  now="$(date +%s)"
+  last_save_timestamp="$(get_tmux_option "$last_auto_save_option" "0")"
+  case "$last_save_timestamp" in
+    '' | *[!0-9]*) last_save_timestamp=0 ;;
+  esac
+  if [ "$((now - last_save_timestamp))" -lt "$save_interval_seconds" ]; then
+    continue
+  fi
+
+  if output="$("$RESURRECT_SAVE_SCRIPT" quiet 2>&1)"; then
+    if tmux set-option -gq "$last_auto_save_option" "$now"; then
+      continue
     fi
+    log_failure 'save timestamp update' 'tmux set-option failed'
+  else
+    log_failure 'automatic save' "$output"
   fi
 done
