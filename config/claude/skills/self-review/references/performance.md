@@ -32,8 +32,8 @@
 
 ## 重要度
 
-- 🔴: 常駐 process が user work のない間も polling や busy loop で CPU を使い続ける場合、またはイベント頻度と作業量から継続的な CPU 消費や他の user-visible な性能劣化が具体的に見込まれる場合。
-- 🟡: イベントや hook ごとの外部 command 起動、データ再読込、cache miss などで処理量が増幅する具体的な経路はあるが、継続的な性能劣化までは示せない場合。負荷シナリオが user-visible な劣化を示すなら 🔴 にする。
+- 🔴 **Critical**: 常駐 process が user work のない間も polling や busy loop で CPU を使い続ける場合、またはイベント頻度と作業量から継続的な CPU 消費や他の user-visible な性能劣化が具体的に見込まれる場合。
+- 🟡 **Warning**: イベントや hook ごとの外部 command 起動、データ再読込、cache miss などで処理量が増幅する具体的な経路はあるが、継続的な性能劣化までは示せない場合。
 
 ## 出力形式
 
