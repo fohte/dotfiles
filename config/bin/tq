@@ -86,6 +86,7 @@ fi
 # repo has some) would otherwise run on every call. `-f` still reads the file.
 # Assumes `tools.node` is a plain version string, not a table.
 mise_toml="$tq_repo/.mise.toml"
+# Keep callers from redirecting the Node executable through XDG_CACHE_HOME.
 node_cache="$HOME/.cache/tq-wrapper/node"
 cached_mise_toml=''
 cached_node_bin=''
@@ -98,6 +99,10 @@ fi
 
 node_cache_tmp=''
 node_cache_stamp=''
+cleanup_node_cache() {
+  [[ -z "$node_cache_tmp" ]] || rm -f "$node_cache_tmp" || true
+  [[ -z "$node_cache_stamp" ]] || rm -f "$node_cache_stamp" || true
+}
 
 # Cache the binary path because pnpm's shim selects Node through PATH.
 if [[ -f "$mise_toml" && "$cached_mise_toml" == "$mise_toml" && "$node_cache" -nt "$mise_toml" && -x "$cached_node_bin" ]]; then
@@ -105,7 +110,7 @@ if [[ -f "$mise_toml" && "$cached_mise_toml" == "$mise_toml" && "$node_cache" -n
 else
   if mkdir -p "${node_cache%/*}"; then
     if node_cache_stamp=$(mktemp "$node_cache.stamp.XXXXXX"); then
-      trap '[[ -z "$node_cache_tmp" ]] || rm -f "$node_cache_tmp" || true; [[ -z "$node_cache_stamp" ]] || rm -f "$node_cache_stamp" || true' EXIT
+      trap cleanup_node_cache EXIT
     else
       echo 'tq: unable to create the Node cache timestamp; continuing without caching.' >&2
     fi
@@ -140,8 +145,7 @@ fi
 PATH="${node_bin%/*}:$PATH"
 
 if [[ -n "$node_cache_tmp" || -n "$node_cache_stamp" ]]; then
-  [[ -z "$node_cache_tmp" ]] || rm -f "$node_cache_tmp" || true
-  [[ -z "$node_cache_stamp" ]] || rm -f "$node_cache_stamp" || true
+  cleanup_node_cache
   trap - EXIT
 fi
 
