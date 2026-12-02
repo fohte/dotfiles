@@ -66,7 +66,7 @@ register_project_trust() {
       lock_temp_file "$codex_config" &&
         yq -p toml -o json "$codex_config" |
         jq --arg path "$project_path" '.projects[$path].trust_level = "trusted"' |
-          yq -p json -o toml > "$lock_temp_path" &&
+        yq -p json -o toml > "$lock_temp_path" &&
         chmod 600 "$lock_temp_path" &&
         mv "$lock_temp_path" "$codex_config"
     }
