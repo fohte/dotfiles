@@ -119,7 +119,7 @@ findings は schema 上 reviewer 単位の配列です。初回 result の実施
 
 retry 後も欠けている evaluation を未評価として報告し、必須 reviewer 全員の全 evaluation に有効な結果が揃うまで呼び出し元の `commit` / `push` / `PR` workflow を止める。
 
-通し番号を持つ 12 観点を番号順に並べ、番号を持たない base reviewer (test-philosophy) の評価をその後へ、起動した conditional reviewer の評価をさらにその後へ追加する。
+通し番号を持つ 12 観点 (常時起動する performance reviewer の観点 3 を含む) を番号順に並べ、番号を持たない base reviewer (test-philosophy) の評価をその後へ、起動した conditional reviewer の評価をさらにその後へ追加する。
 未起動の conditional reviewer は出力しない。
 
 ### Dedup ルール
