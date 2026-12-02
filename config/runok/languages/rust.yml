@@ -8,18 +8,46 @@ definitions:
 rules:
   # Armyknife worktrees have separate target directories, so local checks
   # rebuild the full crate instead of reusing artifacts from the main checkout.
-  - deny: 'cargo check *'
-    when: "paths['armyknife'].exists(p, env.PWD == p || env.PWD.startsWith(p + '/'))"
+  # Inline runok tests cannot override cwd, so manifest-path cases exercise the
+  # repo-specific denial directly.
+  - deny: 'cargo [+*] [--manifest-path *] check *'
+    when: &armyknife_compile_target >-
+      paths['armyknife'].exists(p, env.PWD == p || env.PWD.startsWith(p + '/')) ||
+      flags.exists(k,
+        k.matches('^manifest[-_]?path$') &&
+        flags[k] != null &&
+        paths['armyknife'].exists(p,
+          string(flags[k]) == p + '/Cargo.toml' ||
+          string(flags[k]).startsWith(p + '/') ||
+          string(flags[k]) == '~/ghq/github.com/fohte/armyknife/Cargo.toml' ||
+          string(flags[k]).startsWith('~/ghq/github.com/fohte/armyknife/')))
     message: 'Blocked: run `cargo check` in CI for armyknife instead of compiling it locally.'
     tests:
       - allow: 'cargo check'
       - allow: 'cargo check --all-targets'
-  - deny: 'cargo clippy *'
-    when: "paths['armyknife'].exists(p, env.PWD == p || env.PWD.startsWith(p + '/'))"
+      - deny: 'cargo check --manifest-path ~/ghq/github.com/fohte/armyknife/Cargo.toml'
+      - deny: 'cargo +stable check --manifest-path=~/ghq/github.com/fohte/armyknife/Cargo.toml'
+      - deny: 'cargo --manifest-path ~/ghq/github.com/fohte/armyknife/Cargo.toml check'
+      - pass: 'cargo +stable check --all-targets'
+  - deny: 'cargo [+*] --manifest-path=* check *'
+    when: *armyknife_compile_target
+    message: 'Blocked: run `cargo check` in CI for armyknife instead of compiling it locally.'
+    tests:
+      - deny: 'cargo +stable --manifest-path=~/ghq/github.com/fohte/armyknife/Cargo.toml check'
+  - deny: 'cargo [+*] [--manifest-path *] clippy *'
+    when: *armyknife_compile_target
     message: 'Blocked: run `cargo clippy` in CI for armyknife instead of compiling it locally.'
     tests:
       - allow: 'cargo clippy'
       - allow: 'cargo clippy --all-targets'
+      - deny: 'cargo clippy --manifest-path ~/ghq/github.com/fohte/armyknife/Cargo.toml'
+      - deny: 'cargo +stable clippy --manifest-path=~/ghq/github.com/fohte/armyknife/Cargo.toml'
+      - pass: 'cargo +stable clippy --all-targets'
+  - deny: 'cargo [+*] --manifest-path=* clippy *'
+    when: *armyknife_compile_target
+    message: 'Blocked: run `cargo clippy` in CI for armyknife instead of compiling it locally.'
+    tests:
+      - deny: 'cargo +stable --manifest-path=~/ghq/github.com/fohte/armyknife/Cargo.toml clippy'
 
   - allow: 'cargo build *'
     tests:
