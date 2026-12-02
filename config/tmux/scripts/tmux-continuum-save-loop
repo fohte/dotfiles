@@ -1,146 +1,26 @@
 #!/usr/bin/env bash
 
+# continuum.tmux puts a #() save command in status-right, which runs on every status redraw.
 CONTINUUM_DIR="$HOME/.config/tmux/plugins/tmux-continuum"
-RESURRECT_SAVE_SCRIPT="$HOME/.config/tmux/plugins/tmux-resurrect/scripts/save.sh"
 TMUX_SERVER_PID="$(printf '%s' "${TMUX:-}" | cut -d',' -f2)"
 LOG_FILE='/tmp/tmux-continuum-save-loop.log'
-auto_restore_max_delay_option='@continuum-restore-max-delay'
-auto_restore_max_delay_default=10
-auto_save_interval_option='@continuum-save-interval'
-auto_save_interval_default=15
-last_auto_save_option='@continuum-save-last-timestamp'
 
 if [ -z "$TMUX_SERVER_PID" ]; then
   exit 0
 fi
 
-get_tmux_option() {
-  local option="$1"
-  local default_value="$2"
-  local option_value
-  option_value="$(tmux show-option -gqv "$option")"
-  if [ -z "$option_value" ]; then
-    printf '%s\n' "$default_value"
-  else
-    printf '%s\n' "$option_value"
-  fi
-}
-
-all_tmux_processes() {
-  # Inspect full commands to distinguish `tmux source-file` clients from server processes.
-  pgrep -f '^tmux' |
-    while IFS= read -r pid; do
-      local command
-      command="$(ps -o command= -p "$pid")"
-      case "$command" in
-        'tmux source'*) continue ;;
-      esac
-      printf '%s %s\n' "$command" "$pid"
-    done
-}
-
-number_tmux_processes_except_current_server() {
-  all_tmux_processes | \grep -vc " $TMUX_SERVER_PID$"
-}
-
-number_current_server_client_processes() {
-  tmux list-clients |
-    wc -l |
-    sed 's/ //g'
-}
-
-another_tmux_server_running_on_startup() {
-  [ "$(number_tmux_processes_except_current_server)" -gt 1 ]
-}
-
-just_started_tmux_server() {
-  local tmux_start_time
-  tmux_start_time="$(tmux display-message -p -F '#{start_time}')"
-  local restore_max_delay
-  restore_max_delay="$(get_tmux_option "$auto_restore_max_delay_option" "$auto_restore_max_delay_default")"
-  [ -z "$tmux_start_time" ] || [ "$tmux_start_time" -gt "$(($(date +%s) - restore_max_delay))" ]
-}
-
-another_tmux_server_running() {
-  if just_started_tmux_server; then
-    another_tmux_server_running_on_startup
-  else
-    [ "$(number_tmux_processes_except_current_server)" -gt "$(number_current_server_client_processes)" ]
-  fi
-}
-
-log_failure() {
-  local operation="$1"
-  local output="$2"
-  printf '%s %s failed: %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$operation" "$output" >> "$LOG_FILE"
-}
-
-# Match continuum's startup-only restore behavior; sourcing tmux.conf later must not restore again.
-if just_started_tmux_server; then
-  (
-    if output="$("$CONTINUUM_DIR/scripts/continuum_restore.sh" 2>&1)"; then
-      :
-    else
-      log_failure 'automatic restore' "$output"
-    fi
-  ) > /dev/null 2>&1 &
+server_start_time="$(tmux display-message -p -F '#{start_time}')"
+restore_max_delay="$(tmux show-option -gqv @continuum-restore-max-delay)"
+restore_max_delay="${restore_max_delay:-10}"
+if [ -z "$server_start_time" ] || [ "$server_start_time" -gt "$(($(date +%s) - restore_max_delay))" ]; then
+  "$CONTINUUM_DIR/scripts/continuum_restore.sh" >> "$LOG_FILE" 2>&1 &
 fi
 
-save_interval_minutes="$(get_tmux_option "$auto_save_interval_option" "$auto_save_interval_default")"
-case "$save_interval_minutes" in
-  '' | *[!0-9]*) exit 0 ;;
-esac
-save_interval_seconds=$((save_interval_minutes * 60))
-if [ "$save_interval_seconds" -le 0 ]; then
-  exit 0
+if [ -z "$(tmux show-option -gqv @continuum-save-last-timestamp)" ]; then
+  tmux set-option -gq @continuum-save-last-timestamp "$(date +%s)"
 fi
 
-last_save_timestamp="$(get_tmux_option "$last_auto_save_option" "0")"
-case "$last_save_timestamp" in
-  '' | *[!0-9]*) last_save_timestamp=0 ;;
-esac
-now="$(date +%s)"
-if [ "$last_save_timestamp" -eq 0 ]; then
-  last_save_timestamp="$now"
-  if ! tmux set-option -gq "$last_auto_save_option" "$last_save_timestamp"; then
-    log_failure 'save timestamp initialization' 'tmux set-option failed'
-  fi
-fi
-sleep_seconds=$((last_save_timestamp + save_interval_seconds - now))
-if [ "$sleep_seconds" -le 0 ]; then
-  sleep_seconds=1
-fi
-
-while sleep "$sleep_seconds"; do
-  sleep_seconds="$save_interval_seconds"
-  if ! kill -0 "$TMUX_SERVER_PID" 2> /dev/null; then
-    break
-  fi
-
-  if ! tmux has-session 2> /dev/null; then
-    continue
-  fi
-
-  # Keep waiting so a surviving server can take over the shared snapshot.
-  if another_tmux_server_running; then
-    continue
-  fi
-
-  now="$(date +%s)"
-  last_save_timestamp="$(get_tmux_option "$last_auto_save_option" "0")"
-  case "$last_save_timestamp" in
-    '' | *[!0-9]*) last_save_timestamp=0 ;;
-  esac
-  if [ "$((now - last_save_timestamp))" -lt "$save_interval_seconds" ]; then
-    continue
-  fi
-
-  if output="$("$RESURRECT_SAVE_SCRIPT" quiet 2>&1)"; then
-    if tmux set-option -gq "$last_auto_save_option" "$now"; then
-      continue
-    fi
-    log_failure 'save timestamp update' 'tmux set-option failed'
-  else
-    log_failure 'automatic save' "$output"
-  fi
+while [ "$TMUX_SERVER_PID" = "$(tmux display -p '#{pid}')" ]; do
+  "$CONTINUUM_DIR/scripts/continuum_save.sh" >> "$LOG_FILE" 2>&1
+  sleep 60
 done
