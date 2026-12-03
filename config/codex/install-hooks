@@ -39,11 +39,11 @@ SessionStart\t.*\tgen-claude-template context
 SessionStart\t.*\t~/.claude/hooks/tq-session-start --provider codex
 Stop\t.*\ttq hook Stop --provider codex || true
 SessionEnd\t.*\ttq hook SessionEnd --provider codex || true
-SessionStart\t.*\ta agent hook session-start --engine codex
-UserPromptSubmit\t.*\ta agent hook user-prompt-submit --engine codex
-PostToolUse\t.*\ta agent hook post-tool-use --engine codex
-PermissionRequest\t.*\ta agent hook permission-request --engine codex
-Stop\t.*\ta agent hook stop --engine codex
+SessionStart\t.*\ta agent hook session-start --engine codex\t10
+UserPromptSubmit\t.*\ta agent hook user-prompt-submit --engine codex\t10
+PostToolUse\t.*\ta agent hook post-tool-use --engine codex\t10
+PermissionRequest\t.*\ta agent hook permission-request --engine codex\t600
+Stop\t.*\ta agent hook stop --engine codex\t10
 SessionEnd\t.*\ta agent hook session-end --engine codex\t3
 SessionStart\t.*\t~/.claude/hooks/link-overlay-skills'
 
@@ -114,7 +114,13 @@ while IFS=$'\t' read -r event matcher command timeout; do
   content=$(jq --arg event "$event" --arg matcher "$matcher" --arg command "$command" --arg timeout "$timeout" '
     (.hooks[$event] // []) as $arr
     | if ($arr | any(.hooks[]?.command == $command))
-      then .
+      then if $timeout == "" then . else
+        .hooks[$event] |= map(
+          if any(.hooks[]?; .command == $command) then
+            .hooks |= map(if .command == $command then .timeout = ($timeout | tonumber) else . end)
+          else . end
+        )
+      end
       else .hooks[$event] = ($arr + [{matcher: $matcher, hooks: [{type: "command", command: $command} + (if $timeout == "" then {} else {timeout: ($timeout | tonumber)} end)]}])
       end
   ' <<< "$content")
