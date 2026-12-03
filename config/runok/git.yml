@@ -862,8 +862,8 @@ rules:
       - deny: 'gh -R fohte/runok pr edit 285 --body "foo"'
       - pass: 'gh pr edit 285 --title "foo"'
       - pass: 'gh -R fohte/runok pr edit 285 --title "foo"'
-  # A review request notifies the reviewer and cannot be retracted, so it covers
-  # every route: `gh pr edit`, and `gh api` with an explicit or implicit POST.
+  # The reviewer is notified when the request is made and removing the request
+  # does not recall that notification, so only adding reviewers is denied.
   - deny: 'gh [-R *] pr edit * --add-reviewer *'
     message: "Requesting a review is the user's decision, not something the agent judges on its own."
     fix_suggestion: 'Report who should review and why to the user and let them request it.'
