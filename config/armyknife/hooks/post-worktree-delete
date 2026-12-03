@@ -28,6 +28,8 @@ git_common_dir="$(cd -P "$git_common_dir" && pwd)" || exit 0
 state_dir="$git_common_dir/armyknife/post-worktree-delete"
 state_file="$state_dir/notified.json"
 state_lock="$state_dir/notified.lock"
+peer_worktrees=""
+peer_worktrees_resolved=false
 mkdir -p "$state_dir" || exit 0
 
 resolve_base_ref() {
@@ -118,9 +120,10 @@ check_worktree_conflicts() {
   local base_oid="$3"
   local worktree_path="$4"
   local branch_name="$5"
-  local peer_worktrees="$6"
+  local peers_json="$6"
   local state_file="$7"
   local state_lock="$8"
+  local repo_common_dir="$9"
   local branch_oid
   local merge_status
   local worktree_real_path
@@ -148,6 +151,11 @@ check_worktree_conflicts() {
   fi
 
   conflict_key="$base_ref:$base_oid:$branch_name:$branch_oid"
+  if [[ "$peer_worktrees_resolved" != true ]]; then
+    resolve_peer_worktrees "$repo_common_dir" "$peers_json" || return 0
+    peer_worktrees_resolved=true
+  fi
+
   while IFS=$'\t' read -r session_id session_real_worktree_root; do
     [[ -n "$session_id" && -n "$session_real_worktree_root" ]] || continue
     [[ "$session_real_worktree_root" == "$worktree_real_path" ]] || continue
@@ -204,7 +212,7 @@ resolve_peer_worktrees() {
     fi
     session_real_common_dir="$(cd -P "$session_common_dir" && pwd)" || continue
     [[ "$session_real_common_dir" == "$repo_common_dir" ]] || continue
-    printf '%s\t%s\n' "$session_id" "$session_real_worktree_root"
+    peer_worktrees+="$session_id"$'\t'"$session_real_worktree_root"$'\n'
   done <<< "$peers_tsv"
 }
 
@@ -213,7 +221,6 @@ notify_conflicts_in_remaining_worktrees() {
   local base_ref
   local base_oid
   local peers_json
-  local peer_worktrees
   local worktrees
   local line
   local worktree_path=""
@@ -224,7 +231,6 @@ notify_conflicts_in_remaining_worktrees() {
   base_oid="$(git -C "$repo_root" rev-parse --verify "$base_ref^{commit}")" || return 0
   peers_json="$(a agent peer list)" || return 0
   jq -e 'type == "array"' > /dev/null <<< "$peers_json" || return 0
-  peer_worktrees="$(resolve_peer_worktrees "$git_common_dir" "$peers_json")" || return 0
   worktrees="$(git -C "$repo_root" worktree list --porcelain)" || return 0
   worktrees+=$'\n'
 
@@ -241,7 +247,7 @@ notify_conflicts_in_remaining_worktrees() {
         if [[ -n "$worktree_path" ]]; then
           check_worktree_conflicts \
             "$repo_root" "$base_ref" "$base_oid" "$worktree_path" "$branch_name" \
-            "$peer_worktrees" "$state_file" "$state_lock"
+            "$peers_json" "$state_file" "$state_lock" "$git_common_dir"
           worktree_path=""
           branch_name=""
         fi
