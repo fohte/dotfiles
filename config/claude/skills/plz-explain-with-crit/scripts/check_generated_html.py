@@ -24,7 +24,7 @@ VOID_TAGS = {
 }
 STRUCTURE_RULES = {"excess_bold", "excess_list"}
 # yomiyasu only auto-discovers .yomiyasu-words/ from the working directory, which need not match the HTML's repository.
-YOMIYASU_WORDS_DIR = Path.home() / ".config" / "yomiyasu-words"
+YOMIYASU_WORDS_DIR = Path(__file__).resolve().parents[3] / "yomiyasu-words"
 
 
 class TextBlock:

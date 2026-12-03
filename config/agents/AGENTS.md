@@ -66,6 +66,6 @@
 - 半角英数字と全角文字の間には半角スペースを入れること (全角文字同士の間にはスペースを入れない)
 - version は「バージョン」と書く。「版」と書かない (例: 「新しい版」ではなく「新しいバージョン」、「v2 版」ではなく「v2」)
 - 文章規範の skill (yomiyasu など) とこの節の規則が衝突する場合は、この節を優先する
-- yomiyasu の `yomiyasu_check.py run`、`yomiyasu_lint.py`、`yomiyasu_diff.py` を呼ぶときは、必ず `--words ~/.config/yomiyasu-words` を付ける。yomiyasu は作業ディレクトリの git 最上位の `.yomiyasu-words/` しか探さないので、付けないと git の外のファイル (issue-agent のコメントなど) に共通の語の一覧が使われない。付けると、リポジトリ自身の `.yomiyasu-words/` は読まれない
+- yomiyasu の `yomiyasu_check.py run`、`yomiyasu_lint.py`、`yomiyasu_diff.py` を呼ぶときは、必ず `--words ~/ghq/github.com/fohte/dotfiles/config/claude/yomiyasu-words` を付ける。yomiyasu は作業ディレクトリの git 最上位の `.yomiyasu-words/` しか探さないので、付けないと git の外のファイル (issue-agent のコメントなど) に共通の語の一覧が使われない。付けると、リポジトリ自身の `.yomiyasu-words/` は読まれない
 - 英語で技術文書を書くときは以下を守ること
     - 「Want to...」「Need to...」で文を始めない。代わりに動詞の命令形 ("Enable...", "Add...") や受動態 ("Automatic restoration is enabled...") を使うこと

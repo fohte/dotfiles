@@ -104,7 +104,7 @@ a gh issue-agent review <file-path>
 
 Opens a file in an editor (via tmux) for user review. The user must set `submit: true` in the frontmatter to approve. For files without YAML frontmatter (e.g., comment files with HTML comment metadata), a temporary `submit: false` frontmatter is prepended and stripped after review.
 
-Before every `review` run, rewrite Japanese text in the file with `/yomiyasu` (Codex: `$yomiyasu`), passing `<file-path>` as its input. The file lives outside git, so pass `--words ~/.config/yomiyasu-words` to yomiyasu's `run` and `lint` commands. yomiyasu saves its final draft under `$AGENT_TMPDIR` and leaves the input untouched, so apply the draft back to `<file-path>` with Edit, keeping the frontmatter and metadata comments. When re-running after exit code 1, rewrite only the text you added or changed and keep the user's wording as is.
+Before every `review` run, rewrite Japanese text in the file with `/yomiyasu` (Codex: `$yomiyasu`), passing `<file-path>` as its input. The file lives outside git, so pass `--words ~/ghq/github.com/fohte/dotfiles/config/claude/yomiyasu-words` to yomiyasu's `run` and `lint` commands. yomiyasu saves its final draft under `$AGENT_TMPDIR` and leaves the input untouched, so apply the draft back to `<file-path>` with Edit, keeping the frontmatter and metadata comments. When re-running after exit code 1, rewrite only the text you added or changed and keep the user's wording as is.
 
 Run this in the background:
 
