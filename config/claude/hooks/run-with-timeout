@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-timeout_seconds="${1:?Usage: peer-list-with-timeout <seconds> <command> [args...]}"
+timeout_seconds="${1:?Usage: run-with-timeout <seconds> <command> [args...]}"
 shift
 
 exec perl -MPOSIX=setpgid -e '

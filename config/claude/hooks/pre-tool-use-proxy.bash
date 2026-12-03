@@ -15,7 +15,7 @@
 input=$(cat)
 
 # Keep the one-time retry approval for arbitration with this tool's guards.
-armyknife_output=$(echo "$input" | a agent hook pre-tool-use)
+armyknife_output=$(~/.claude/hooks/run-with-timeout 10 a agent hook pre-tool-use <<< "$input")
 armyknife_status=$?
 armyknife_allowed=false
 if [ "$armyknife_status" -eq 0 ] && jq -es '
@@ -65,7 +65,7 @@ case "$tool_name" in
     if [ -z "$agent_id" ]; then
       session_id=$(echo "$input" | jq -r '.session_id // empty')
       if [ -n "$session_id" ]; then
-        peers_json=$(~/.agents/skills/delegate/scripts/peer-list-with-timeout 5 a agent peer list 9>&-) || peers_json=
+        peers_json=$(~/.claude/hooks/run-with-timeout 5 a agent peer list 9>&-) || peers_json=
         if [ -n "$peers_json" ] && echo "$peers_json" | jq -e --arg session_id "$session_id" \
           'any(.[]; .session_id == $session_id and .work_type == "designer")' > /dev/null; then
           if [ "$armyknife_allowed" = true ]; then

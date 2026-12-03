@@ -196,7 +196,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     SessionStart: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook session-start', timeout: 10 },
+          { type: 'command', command: 'a agent hook session-start', timeout: 90 },
           { type: 'command', command: '~/.claude/hooks/agent-tmpdir' },
           { type: 'command', command: '~/.claude/hooks/tq-session-start' },
           { type: 'command', command: 'gen-claude-template context' },
@@ -219,21 +219,21 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     PreCompact: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook pre-compact', timeout: 10 },
+          { type: 'command', command: 'a agent hook pre-compact', timeout: 60 },
         ],
       },
     ],
     PostModelSwitch: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook post-model-switch', timeout: 10 },
+          { type: 'command', command: 'a agent hook post-model-switch', timeout: 60 },
         ],
       },
     ],
     UserPromptSubmit: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook user-prompt-submit', timeout: 10 },
+          { type: 'command', command: 'a agent hook user-prompt-submit', timeout: 60 },
         ],
       },
     ],
@@ -243,14 +243,14 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
         // drops `updatedInput` when multiple entries match the same tool;
         // add new per-tool guards inside pre-tool-use-proxy.bash instead.
         hooks: [
-          { type: 'command', command: '~/.claude/hooks/pre-tool-use-proxy.bash', timeout: 15 },
+          { type: 'command', command: '~/.claude/hooks/pre-tool-use-proxy.bash' },
         ],
       },
     ],
     PostToolUse: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook post-tool-use', timeout: 10 },
+          { type: 'command', command: 'a agent hook post-tool-use', timeout: 60 },
         ],
       },
       {
@@ -271,7 +271,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     Notification: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook notification', timeout: 10 },
+          { type: 'command', command: 'a agent hook notification', timeout: 60 },
         ],
       },
     ],
@@ -285,14 +285,14 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     PermissionDenied: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook permission-denied', timeout: 10 },
+          { type: 'command', command: 'a agent hook permission-denied', timeout: 60 },
         ],
       },
     ],
     Stop: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook stop', timeout: 10 },
+          { type: 'command', command: 'a agent hook stop', timeout: 60 },
           // config/bin/tq fetches a Cloudflare Access token via 1Password
           // before ever reaching the CLI's own never-fail guarantee
           // (cli/src/commands/hook.ts), so a locked vault or offline network
@@ -305,14 +305,14 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     StopFailure: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook stop-failure', timeout: 10 },
+          { type: 'command', command: 'a agent hook stop-failure', timeout: 60 },
         ],
       },
     ],
     SessionEnd: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook session-end', timeout: 10 },
+          { type: 'command', command: 'a agent hook session-end', timeout: 60 },
           // See the `|| true` note on the Stop entry above.
           { type: 'command', command: 'tq hook SessionEnd || true' },
         ],

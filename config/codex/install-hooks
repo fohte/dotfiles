@@ -12,6 +12,7 @@
 set -euo pipefail
 
 hooks_path="${1:?Usage: install-hooks <hooks.json path>}"
+hook_definitions_changed=false
 
 mkdir -p "$(dirname "$hooks_path")"
 
@@ -23,9 +24,10 @@ fi
 
 # tab-separated: event, matcher regex, command, [timeout seconds]
 #
-# Append-only: Codex trusts hooks by position (`source_path:event:group:handler`),
-# so inserting before an existing entry would force re-approval of every hook
-# after it. Add new entries at the end of this list.
+# Append-only: Codex hook IDs include `source_path:event:group:handler`, so
+# inserting before an existing entry shifts the IDs of every later hook.
+# Mutate timeout fields in place so existing hook positions do not move.
+# Codex may still require review for a changed definition; warn when that happens.
 #
 # tq hooks: `--provider codex` is required because tq defaults to `claude_code`,
 # which would record Codex sessions as Claude Code. `|| true` is needed because
@@ -39,12 +41,12 @@ SessionStart\t.*\tgen-claude-template context
 SessionStart\t.*\t~/.claude/hooks/tq-session-start --provider codex
 Stop\t.*\ttq hook Stop --provider codex || true
 SessionEnd\t.*\ttq hook SessionEnd --provider codex || true
-SessionStart\t.*\ta agent hook session-start --engine codex\t10
-UserPromptSubmit\t.*\ta agent hook user-prompt-submit --engine codex\t10
-PostToolUse\t.*\ta agent hook post-tool-use --engine codex\t10
+SessionStart\t.*\ta agent hook session-start --engine codex\t90
+UserPromptSubmit\t.*\ta agent hook user-prompt-submit --engine codex\t60
+PostToolUse\t.*\ta agent hook post-tool-use --engine codex\t60
 PermissionRequest\t.*\ta agent hook permission-request --engine codex\t600
-Stop\t.*\ta agent hook stop --engine codex\t10
-SessionEnd\t.*\ta agent hook session-end --engine codex\t3
+Stop\t.*\ta agent hook stop --engine codex\t60
+SessionEnd\t.*\ta agent hook session-end --engine codex\t60
 SessionStart\t.*\t~/.claude/hooks/link-overlay-skills'
 
 # Commands this script used to register. An already-deployed hooks.json still
@@ -111,6 +113,17 @@ while IFS=$'\t' read -r old new; do
 done <<< "$replaced_commands"
 
 while IFS=$'\t' read -r event matcher command timeout; do
+  if [[ -n "$timeout" ]] && jq -e \
+    --arg event "$event" \
+    --arg command "$command" \
+    --argjson timeout "$timeout" \
+    '[.hooks[$event][]?.hooks[]? | select(.command == $command)] as $handlers
+    | if ($handlers | length) == 0 then true
+      else any($handlers[]; (.timeout // null) != $timeout)
+      end' \
+    <<< "$content" > /dev/null; then
+    hook_definitions_changed=true
+  fi
   content=$(jq --arg event "$event" --arg matcher "$matcher" --arg command "$command" --arg timeout "$timeout" '
     (.hooks[$event] // []) as $arr
     | if ($arr | any(.hooks[]?.command == $command))
@@ -129,3 +142,7 @@ done <<< "$entries"
 tmp="$(mktemp "${TMPDIR:-/tmp}/codex-hooks.XXXXXX")"
 printf '%s\n' "$content" | jq . > "$tmp"
 mv "$tmp" "$hooks_path"
+
+if [[ "$hook_definitions_changed" == true ]]; then
+  printf '%s\n' 'Codex hook definitions changed; review and trust them in Codex with /hooks.' >&2
+fi
