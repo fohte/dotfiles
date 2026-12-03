@@ -89,7 +89,7 @@ launcher は `task.yaml` の入力を検証し、`render-task` が失敗した�
 - `--tq-checklist-item-id`: 対応する実装チェックリストの leaf ID。無い場合は省略する
 - `--engine`、`--model`、`--reasoning-effort`: ユーザーが明示した値だけを渡す。省略時は選択中 profile の `delegate` type 設定を使う
 - `--normal`: ユーザーが通常フローを明示的に求めた場合、または呼び出し元の skill が人間のレビューを必須にしている場合に渡す。通常は付けず、launcher が呼び出し元の vibe status と対象 repo の `repo.vibe` から起動 mode を決める。通常フローでは repo の direct-commit / worktree policy に従う
-- `--vibe`: vibe mode を必須にする互換 guard。新しい呼び出しでは指定せず、許可された repo への委任は launcher に自動判定させる
+- `--vibe`: vibe mode を必須にする guard。通常の委任は自動判定に任せ、古い呼び出しとの互換性を保つ場合や、vibe 専用手順を vibe 不許可時に失敗させる場合に指定する
 - `--dry-run`: 入力と選択した profile を確認し、session は起動しない
 - `--label`: **必須**. セッションのタイトル。`a agent watch` の TUI でセッション一覧に表示され、コンテキストスイッチ時に「このセッションで何をやっていたか」を素早く思い出すためのもの。以下のルールで生成すること:
     - 日本語 2-5 語
