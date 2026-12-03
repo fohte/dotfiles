@@ -37,7 +37,7 @@ dir=$(mktemp -d "$AGENT_TMPDIR/delegate.XXXXXX")
 # Keep the PR on its existing Renovate branch.
 ~/.agents/skills/delegate/scripts/launch \
   --task "$dir/task.yaml" --repo "$repo" \
-  --branch renovate/migrate-config --label "Renovate PR #42 移行"
+  --branch renovate/migrate-config --label "Renovate PR #42 移行" --normal
 ```
 
 ## Notes

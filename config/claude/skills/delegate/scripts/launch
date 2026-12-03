@@ -7,14 +7,15 @@ Usage: launch --task <task.yaml> --label <label> [options]
 
 Options:
   --repo <path>                     Target repository (default: current repository)
-  --branch <name>                   Existing or new worktree branch name
-  --from <ref>                      Worktree base ref
+  --branch <name>                   Worktree branch (direct-commit repositories require vibe mode or --normal)
+  --from <ref>                      Worktree base ref (direct-commit repositories require vibe mode or --normal)
   --tq-task-id <id>                 tq task ID
   --tq-checklist-item-id <id>       tq checklist leaf ID
   --engine <engine>                 Override the selected profile's engine for this session
   --model <model>                   Override the selected profile's model for this session
   --reasoning-effort <effort>       Override the selected profile's reasoning effort for this session
-  --vibe                            Start through Armyknife's vibe guard
+  --vibe                            Require vibe mode to be permitted
+  --normal                          Opt out of vibe mode and use normal repository routing
   --dry-run                         Validate settings without starting a session
   -h, --help                        Show this help
 EOF
@@ -24,6 +25,12 @@ fail() {
   printf 'Error: %s\n' "$1" >&2
   exit 2
 }
+
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck disable=SC1091
+source "$script_dir/main-checkout-helpers.sh"
+# shellcheck disable=SC1091
+source "$script_dir/vibe-mode.sh"
 
 pending_reservation_ttl_seconds=300
 pending_start_reservation_ttl_seconds=3600
@@ -36,52 +43,8 @@ pending_reservation_keep=false
 cleanup_pending_reservation() {
   [[ $pending_reservation_created == true && $pending_reservation_keep == false ]] && rm "$pending_file" 2> /dev/null || true
 }
+
 trap cleanup_pending_reservation EXIT
-
-main_checkout_peer_root() {
-  local peer_root
-  peer_root=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 2
-  peer_root=$(cd "$peer_root" && pwd -P) || return 2
-  [[ $peer_root == "$target_repo" ]]
-}
-
-has_registered_main_session() {
-  local peers_json="$1" label="$2" baseline_session_ids="$3" peer_cwd
-  while IFS= read -r peer_cwd; do
-    [[ -n $peer_cwd ]] || continue
-    if main_checkout_peer_root "$peer_cwd"; then
-      return 0
-    fi
-  done < <(jq -r --arg label "$label" --argjson baseline "$baseline_session_ids" '
-    .[] | select(.session_id | type == "string") as $peer |
-    select(
-      $peer.work_type == "development" and
-      $peer.label == $label and
-      (($baseline | index($peer.session_id)) == null)
-    ) |
-    $peer.cwd // empty
-  ' <<< "$peers_json")
-  return 1
-}
-
-peer_list_with_timeout() {
-  local timeout_seconds="$1"
-  ~/.claude/hooks/run-with-timeout "$timeout_seconds" a agent peer list 9>&-
-}
-
-write_pending_reservation() {
-  local label="$1" baseline_session_ids="$2" ttl_seconds="${3:-$pending_reservation_ttl_seconds}" now expires_at pending_temp
-  if ! now=$(date +%s); then
-    return 1
-  fi
-  expires_at=$((now + ttl_seconds))
-  pending_temp="$pending_file.$$"
-  if ! jq -cn --arg label "$label" --argjson baseline "$baseline_session_ids" --argjson expires_at "$expires_at" \
-    '{label:$label,baseline_session_ids:$baseline,expires_at:$expires_at}' > "$pending_temp" || ! mv "$pending_temp" "$pending_file"; then
-    rm "$pending_temp" 2> /dev/null || true
-    return 1
-  fi
-}
 
 if [[ $# -eq 1 && ($1 == --help || $1 == -h) ]]; then
   usage
@@ -99,6 +62,7 @@ engine=
 model=
 reasoning_effort=
 vibe=false
+normal_flow=false
 dry_run=false
 seen_task=false
 seen_label=false
@@ -110,6 +74,8 @@ seen_tq_checklist=false
 seen_engine=false
 seen_model=false
 seen_reasoning_effort=false
+seen_vibe=false
+seen_normal=false
 original_args=("$@")
 
 while (($#)); do
@@ -175,8 +141,14 @@ while (($#)); do
       shift 2
       ;;
     --vibe)
-      [[ $vibe == false ]] || fail "--vibe may appear once."
-      vibe=true
+      [[ $seen_vibe == false ]] || fail "--vibe may appear once."
+      seen_vibe=true
+      shift
+      ;;
+    --normal)
+      [[ $seen_normal == false ]] || fail "--normal may appear once."
+      normal_flow=true
+      seen_normal=true
       shift
       ;;
     --dry-run)
@@ -192,6 +164,7 @@ done
 
 [[ $seen_task == true ]] || fail "--task is required."
 [[ $seen_label == true && -n ${label//[[:space:]]/} ]] || fail "--label is required and must not be empty."
+[[ $seen_vibe == false || $seen_normal == false ]] || fail "--vibe and --normal cannot be used together."
 [[ -f $task_file && -s $task_file ]] || fail "task.yaml must be a non-empty file."
 [[ $seen_tq_checklist == false || $seen_tq_task == true ]] || fail "--tq-checklist-item-id requires --tq-task-id."
 
@@ -222,6 +195,15 @@ if ! target_repo=$(cd "$target_repo" && pwd -P); then
   fail "Could not canonicalize the target repository root."
 fi
 
+route_reason=
+if vibe=$(resolve_vibe_mode "$target_repo" "$normal_flow"); then
+  :
+else
+  exit_code=$?
+  exit "$exit_code"
+fi
+[[ $seen_vibe == false || $vibe == true ]] || fail "--vibe requires vibe mode to be permitted for the caller and repository."
+
 direct_commit=false
 if configured_direct_commit=$(cd "$target_repo" && a config get repo.direct_commit); then
   direct_commit=$configured_direct_commit
@@ -230,13 +212,18 @@ case "$direct_commit" in
   true | false) ;;
   *) fail "repo.direct_commit must resolve to true or false." ;;
 esac
-[[ $vibe == true ]] && direct_commit=false
+if [[ $vibe == true ]]; then
+  direct_commit=false
+  route_reason='vibe mode requires worktree and PR'
+elif [[ $normal_flow == true && ($seen_branch == true || $seen_from == true) ]]; then
+  direct_commit=false
+  route_reason='explicit worktree options require worktree mode'
+fi
 
 if [[ $direct_commit == true && ($seen_branch == true || $seen_from == true) ]]; then
   fail "--branch and --from require worktree mode, but repo.direct_commit is true."
 fi
 
-route_reason=
 lock_state=${DELEGATE_LAUNCH_LOCK_STATE:-}
 unset DELEGATE_LAUNCH_LOCK_STATE
 lock_held=false
@@ -394,12 +381,20 @@ if [[ $direct_commit == true ]]; then
 fi
 
 if [[ $dry_run == true ]]; then
+  if [[ $vibe == true ]]; then
+    printf 'Delegate mode: vibe (caller status and repository policy are enabled).\n' >&2
+  elif [[ $normal_flow == true ]]; then
+    printf 'Delegate mode: normal (explicitly requested).\n' >&2
+  else
+    printf 'Delegate mode: normal (vibe is not enabled for this launch).\n' >&2
+  fi
   if [[ $direct_commit == true ]]; then
     printf 'Delegate route: direct commit (reason: %s).\n' "$route_reason" >&2
   else
     if [[ -z $route_reason ]]; then
       route_reason='repo.direct_commit is false'
-      if [[ $vibe == true ]]; then route_reason='--vibe requires worktree mode'; fi
+      if [[ $vibe == true ]]; then route_reason='vibe mode requires worktree and PR'; fi
+      if [[ $normal_flow == true ]]; then route_reason='normal flow was requested'; fi
     fi
     printf 'Delegate route: worktree (reason: %s).\n' "$route_reason" >&2
   fi
@@ -423,7 +418,7 @@ fi
 
 direct_prompt=false
 [[ $direct_commit == true && $vibe == false ]] && direct_prompt=true
-if ! prompt=$(DELEGATE_DIRECT_COMMIT="$direct_prompt" DELEGATE_VIBE="$vibe" "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/render-task" "$task_file"); then
+if ! prompt=$(DELEGATE_DIRECT_COMMIT="$direct_prompt" DELEGATE_VIBE="$vibe" DELEGATE_NORMAL="$normal_flow" "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/render-task" "$task_file"); then
   exit 1
 fi
 
@@ -481,7 +476,7 @@ if [[ $direct_commit == true && $lock_held == true && $dry_run == false ]]; then
       ((remaining_seconds > 0)) || break
       sleep 1
     done
-    if write_pending_reservation "$label" "$baseline_session_ids"; then
+    if write_pending_reservation "$label" "$baseline_session_ids" "$pending_reservation_ttl_seconds"; then
       pending_reservation_keep=true
       pending_reservation_created=false
       printf 'Timed out waiting for the launched session to appear; keeping a five-minute worktree reservation and releasing the main-checkout lock.\n' >&2
