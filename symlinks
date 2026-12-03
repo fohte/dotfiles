@@ -171,6 +171,9 @@ fi
 
 if match_tag claude || match_tag codex; then
   sym config/mcp/cbm-mcp-launcher ~/.config/mcp/cbm-mcp-launcher
+  # yomiyasu only auto-discovers `.yomiyasu-words/` from the working directory,
+  # so callers pass this folder with `--words`.
+  sym config/yomiyasu-words ~/.config/yomiyasu-words
 fi
 
 if match_tag diagram-design; then
