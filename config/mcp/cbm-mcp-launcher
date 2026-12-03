@@ -10,4 +10,5 @@ fi
 # daemon. Every later CBM process then refuses to start.
 export CBM_RUNTIME_DIR="${CBM_RUNTIME_DIR:-$HOME/.cache/codebase-memory-mcp/runtime}"
 mkdir -p "$CBM_RUNTIME_DIR"
+codebase-memory-mcp config set auto_watch false > /dev/null || exit 1
 exec codebase-memory-mcp "$@"
