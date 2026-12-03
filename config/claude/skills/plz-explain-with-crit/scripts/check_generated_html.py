@@ -23,7 +23,7 @@ VOID_TAGS = {
     "param", "source", "track", "wbr",
 }
 STRUCTURE_RULES = {"excess_bold", "excess_list"}
-# Text arrives on stdin, so yomiyasu cannot find a repository word list from the file location.
+# yomiyasu only auto-discovers .yomiyasu-words/ from the working directory, which need not match the HTML's repository.
 YOMIYASU_WORDS_DIR = Path.home() / ".config" / "yomiyasu-words"
 
 
