@@ -226,14 +226,14 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     PostModelSwitch: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook post-model-switch', timeout: 60 },
+          { type: 'command', command: 'a agent hook post-model-switch', timeout: 30 },
         ],
       },
     ],
     UserPromptSubmit: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook user-prompt-submit', timeout: 60 },
+          { type: 'command', command: 'a agent hook user-prompt-submit', timeout: 30 },
         ],
       },
     ],
@@ -312,7 +312,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     SessionEnd: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook session-end', timeout: 60 },
+          { type: 'command', command: 'a agent hook session-end' },
           // See the `|| true` note on the Stop entry above.
           { type: 'command', command: 'tq hook SessionEnd || true' },
         ],

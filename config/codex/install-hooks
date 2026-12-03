@@ -41,11 +41,11 @@ SessionStart\t.*\t~/.claude/hooks/tq-session-start --provider codex
 Stop\t.*\ttq hook Stop --provider codex || true
 SessionEnd\t.*\ttq hook SessionEnd --provider codex || true
 SessionStart\t.*\ta agent hook session-start --engine codex\t90
-UserPromptSubmit\t.*\ta agent hook user-prompt-submit --engine codex\t60
+UserPromptSubmit\t.*\ta agent hook user-prompt-submit --engine codex\t30
 PostToolUse\t.*\ta agent hook post-tool-use --engine codex\t60
 PermissionRequest\t.*\ta agent hook permission-request --engine codex\t600
 Stop\t.*\ta agent hook stop --engine codex\t60
-SessionEnd\t.*\ta agent hook session-end --engine codex\t60
+SessionEnd\t.*\ta agent hook session-end --engine codex\t3
 SessionStart\t.*\t~/.claude/hooks/link-overlay-skills'
 
 # Commands this script used to register. An already-deployed hooks.json still
