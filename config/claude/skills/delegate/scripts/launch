@@ -14,7 +14,7 @@ Options:
   --engine <engine>                 Override the selected profile's engine for this session
   --model <model>                   Override the selected profile's model for this session
   --reasoning-effort <effort>       Override the selected profile's reasoning effort for this session
-  --vibe                            Start through Armyknife's vibe guard
+  --normal                          Force the normal human-review workflow
   --dry-run                         Validate settings without starting a session
   -h, --help                        Show this help
 EOF
@@ -99,6 +99,7 @@ engine=
 model=
 reasoning_effort=
 vibe=false
+normal_flow=false
 dry_run=false
 seen_task=false
 seen_label=false
@@ -110,6 +111,7 @@ seen_tq_checklist=false
 seen_engine=false
 seen_model=false
 seen_reasoning_effort=false
+seen_normal=false
 original_args=("$@")
 
 while (($#)); do
@@ -174,9 +176,10 @@ while (($#)); do
       seen_reasoning_effort=true
       shift 2
       ;;
-    --vibe)
-      [[ $vibe == false ]] || fail "--vibe may appear once."
-      vibe=true
+    --normal)
+      [[ $seen_normal == false ]] || fail "--normal may appear once."
+      normal_flow=true
+      seen_normal=true
       shift
       ;;
     --dry-run)
@@ -222,6 +225,50 @@ if ! target_repo=$(cd "$target_repo" && pwd -P); then
   fail "Could not canonicalize the target repository root."
 fi
 
+if [[ $normal_flow == false ]]; then
+  status_attempt=1
+  while :; do
+    if vibe_status_output=$(a agent vibe status 2>&1); then
+      caller_vibe=true
+      break
+    else
+      status_code=$?
+    fi
+    if [[ $vibe_status_output == 'Vibe mode is not enabled.' || $vibe_status_output == 'Error: Vibe mode is not enabled.' ]]; then
+      caller_vibe=false
+      break
+    fi
+    if ((status_attempt == 2)); then
+      fail "Could not determine caller vibe status after retry: ${vibe_status_output:-exit $status_code}"
+    fi
+    status_attempt=$((status_attempt + 1))
+  done
+
+  repo_attempt=1
+  while :; do
+    if repo_vibe_output=$(cd "$target_repo" && a config get repo.vibe 2>&1); then
+      case "$repo_vibe_output" in
+        true | false)
+          repo_vibe=$repo_vibe_output
+          break
+          ;;
+        *)
+          repo_error="expected true or false, got: $repo_vibe_output"
+          ;;
+      esac
+    else
+      status_code=$?
+      repo_error="${repo_vibe_output:-exit $status_code}"
+    fi
+    if ((repo_attempt == 2)); then
+      fail "Could not determine repo.vibe after retry: $repo_error"
+    fi
+    repo_attempt=$((repo_attempt + 1))
+  done
+
+  [[ $caller_vibe == true && $repo_vibe == true ]] && vibe=true
+fi
+
 direct_commit=false
 if configured_direct_commit=$(cd "$target_repo" && a config get repo.direct_commit); then
   direct_commit=$configured_direct_commit
@@ -230,7 +277,9 @@ case "$direct_commit" in
   true | false) ;;
   *) fail "repo.direct_commit must resolve to true or false." ;;
 esac
-[[ $vibe == true ]] && direct_commit=false
+if [[ $vibe == true ]]; then
+  direct_commit=false
+fi
 
 if [[ $direct_commit == true && ($seen_branch == true || $seen_from == true) ]]; then
   fail "--branch and --from require worktree mode, but repo.direct_commit is true."
@@ -394,12 +443,20 @@ if [[ $direct_commit == true ]]; then
 fi
 
 if [[ $dry_run == true ]]; then
+  if [[ $vibe == true ]]; then
+    printf 'Delegate mode: vibe (caller status and repository policy are enabled).\n' >&2
+  elif [[ $normal_flow == true ]]; then
+    printf 'Delegate mode: normal (explicitly requested).\n' >&2
+  else
+    printf 'Delegate mode: normal (vibe is not enabled for this launch).\n' >&2
+  fi
   if [[ $direct_commit == true ]]; then
     printf 'Delegate route: direct commit (reason: %s).\n' "$route_reason" >&2
   else
     if [[ -z $route_reason ]]; then
       route_reason='repo.direct_commit is false'
-      if [[ $vibe == true ]]; then route_reason='--vibe requires worktree mode'; fi
+      if [[ $vibe == true ]]; then route_reason='vibe mode requires worktree and PR'; fi
+      if [[ $normal_flow == true ]]; then route_reason='normal flow was requested'; fi
     fi
     printf 'Delegate route: worktree (reason: %s).\n' "$route_reason" >&2
   fi
@@ -423,7 +480,7 @@ fi
 
 direct_prompt=false
 [[ $direct_commit == true && $vibe == false ]] && direct_prompt=true
-if ! prompt=$(DELEGATE_DIRECT_COMMIT="$direct_prompt" DELEGATE_VIBE="$vibe" "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/render-task" "$task_file"); then
+if ! prompt=$(DELEGATE_DIRECT_COMMIT="$direct_prompt" DELEGATE_VIBE="$vibe" DELEGATE_NORMAL="$normal_flow" "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/render-task" "$task_file"); then
   exit 1
 fi
 

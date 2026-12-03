@@ -88,7 +88,7 @@ launcher は `task.yaml` の入力を検証し、`render-task` が失敗した�
 - `--tq-task-id`: この委任作業を記録する tq task ID。対応 task がある通常委任では必ず渡す
 - `--tq-checklist-item-id`: 対応する実装チェックリストの leaf ID。無い場合は省略する
 - `--engine`、`--model`、`--reasoning-effort`: ユーザーが明示した値だけを渡す。省略時は選択中 profile の `delegate` type 設定を使う
-- `--vibe`: `~/.agents/skills/delegate/references/vibe-policy.md` の `vibe_mode` が true の場合だけ渡す。これは呼び出し元の実効 vibe が有効で、対象 repo の `repo.vibe` が boolean `true` であることを検査する明示的な guard である
+- `--normal`: ユーザーが通常の人間レビューを明示的に求めた場合だけ渡す。通常は付けず、launcher が呼び出し元の vibe status と対象 repo の `repo.vibe` から起動 mode を決める。vibe を選ぶための `--vibe` は指定しない
 - `--dry-run`: 入力と選択した profile を確認し、session は起動しない
 - `--label`: **必須**. セッションのタイトル。`a agent watch` の TUI でセッション一覧に表示され、コンテキストスイッチ時に「このセッションで何をやっていたか」を素早く思い出すためのもの。以下のルールで生成すること:
     - 日本語 2-5 語
@@ -98,12 +98,12 @@ launcher は `task.yaml` の入力を検証し、`render-task` が失敗した�
     - 悪い例: "バグ修正", "機能実装" (何の? がわからない)
 - `task.yaml`: `$AGENT_TMPDIR` 内の一意なディレクトリに作る。schema は後述の「プロンプト構造 (必須)」を参照
 - `render-task`: launcher が `task.yaml` を `--prompt` 用 markdown に変換する
-- `DELEGATE_DIRECT_COMMIT`: launcher が repo policy と vibe に基づいて設定し、prompt の完了条件を PR または push に合わせる
+- `DELEGATE_DIRECT_COMMIT` / `DELEGATE_VIBE` / `DELEGATE_NORMAL`: launcher が選択した起動 mode を `render-task` に渡す
 - `DELEGATE_TASK_PURPOSE` / `DELEGATE_TQ_TASK_ID` / `DELEGATE_TQ_CHECKLIST_ITEM_ID`: launcher が worktree 作成時だけ環境に設定する。hook が branch config に記録し、`create-pr` skill が使う
 
-launcher は `--type delegate`、`--child-launch deny`、`--kind development` を固定する。`repo.direct_commit` が `true` で通常 delegate の場合は、main checkout が空いていれば direct commit、使用中なら worktree と PR に切り替える。vibe delegate は `repo.direct_commit` に関わらず worktree と PR を使い、Armyknife の `--vibe` guard を通す。engine、model、reasoning effort はユーザーが明示した場合だけ launcher flag で渡す。Armyknife の `--agent`、`--child-launch`、`--worktree` は直接指定しない。
+launcher は `--type delegate`、`--child-launch deny`、`--kind development` を固定する。呼び出し元の vibe status と対象 repo の `repo.vibe` がともに有効なら `repo.direct_commit` に関わらず worktree と PR を使う。vibe 判定コマンドが不許可条件以外で失敗した場合は、1 回再試行し、再度失敗したら起動を中止する。`--normal` はユーザーが通常フローを明示したときだけ使う。engine、model、reasoning effort はユーザーが明示した場合だけ launcher flag で渡す。Armyknife の `--agent`、`--child-launch`、`--worktree` は直接指定しない。
 
-呼び出し元の実効 vibe が起動時に有効なら、起動した子の継承資格は自動記録される。`--vibe` は継承を指定する flag ではない。継承の条件と既存セッションへの grant ルールは、`project-manager` skill の「vibe coding の開始を頼まれたら」を参照する。
+呼び出し元の実効 vibe が起動時に有効なら、起動した子の継承資格は自動記録される。継承の条件と既存セッションへの grant ルールは、`project-manager` skill の「vibe coding の開始を頼まれたら」を参照する。
 
 #### post-worktree-create hook の失敗
 
@@ -174,9 +174,9 @@ dir=$(mktemp -d "$AGENT_TMPDIR/delegate.XXXXXX")
 
 ## direct-commit モード
 
-`repo.direct_commit` が `true` で `--vibe` を付けない場合、launcher は main checkout の使用状況を判定する。空いていれば main checkout で起動し、commit と push を行う。未 commit の変更、呼び出し元以外の開発セッション、repo ごとの flock を取得できない場合、前回起動の登録待ち予約を確認できない場合は worktree で起動し、PR を作成する。状態の確認に失敗した場合も、main checkout が空いていると確認できない場合の衝突を避けるため、worktree に切り替える。`--vibe` では常に worktree と PR を使う。
+`repo.direct_commit` が `true` で自動判定された vibe mode が無効な場合、launcher は main checkout の使用状況を判定する。空いていれば main checkout で起動し、commit と push を行う。未 commit の変更、呼び出し元以外の開発セッション、repo ごとの flock を取得できない場合、前回起動の登録待ち予約を確認できない場合は worktree で起動し、PR を作成する。状態の確認に失敗した場合も、main checkout が空いていると確認できない場合の衝突を避けるため、worktree に切り替える。vibe mode が有効なら常に worktree と PR を使う。
 
-`repo.direct_commit` による通常 delegate では、launcher が worktree に切り替える場合も `--branch` と `--from` は指定できない。`--vibe` は worktree 経路を使うため、この制限の対象外。worktree 起動では `DELEGATE_TASK_PURPOSE`、指定があれば TQ task metadata も渡される。
+`repo.direct_commit` による通常 delegate では、launcher が worktree に切り替える場合も `--branch` と `--from` は指定できない。自動判定された vibe mode は worktree 経路を使うため、この制限の対象外。worktree 起動では `DELEGATE_TASK_PURPOSE`、指定があれば TQ task metadata も渡される。
 
 ### 起動方式の判定
 
@@ -394,7 +394,7 @@ merge 保留のメッセージには、委任元からの連絡であること�
 
 通常委任の連絡条件、完了報告に含めるもの、送信手順は `scripts/prompt-template.md` が委任先のプロンプトに注入する。vibe 中の draft / PR 報告は `create-pr` skill の手順に従う。
 
-委任先から連絡が来るのは、前提の誤りが判明したとき、direct-commit モードで push まで終えたとき、`crit-approval-review` skill の手順で設計レビューを依頼する `<crit-design-review-request>` を送るとき、vibe 中に `<vibe-draft-ready>` / `<vibe-pr-ready>` を報告するとき、または `--vibe` で起動した委任先や `<vibe-switch>` を受け取った委任先が `references/vibe-policy.md` に従って判定エラーや `<vibe-fallback>` を知らせるとき。設計レビューの依頼が届いたら `crit-design-review` skill に従う。vibe 報告の形式と委任元の対応手順は `enable-vibe-coding` skill を参照する。通常の委任では成果物の PR が残るため、完了報告は来ない。
+委任先から連絡が来るのは、前提の誤りが判明したとき、direct-commit モードで push まで終えたとき、`crit-approval-review` skill の手順で設計レビューを依頼する `<crit-design-review-request>` を送るとき、vibe 中に `<vibe-draft-ready>` / `<vibe-pr-ready>` を報告するとき、または launcher が vibe mode で起動した委任先や `<vibe-switch>` を受け取った委任先が `references/vibe-policy.md` に従って判定エラーや `<vibe-fallback>` を知らせるとき。設計レビューの依頼が届いたら `crit-design-review` skill に従う。vibe 報告の形式と委任元の対応手順は `enable-vibe-coding` skill を参照する。通常の委任では成果物の PR が残るため、完了報告は来ない。
 
 ## 委任後に前提の誤りが判明した場合
 
