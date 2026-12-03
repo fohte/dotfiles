@@ -243,7 +243,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
         // drops `updatedInput` when multiple entries match the same tool;
         // add new per-tool guards inside pre-tool-use-proxy.bash instead.
         hooks: [
-          { type: 'command', command: '~/.claude/hooks/pre-tool-use-proxy.bash', timeout: 10 },
+          { type: 'command', command: '~/.claude/hooks/pre-tool-use-proxy.bash', timeout: 15 },
         ],
       },
     ],
