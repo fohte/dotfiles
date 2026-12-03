@@ -14,7 +14,7 @@ Options:
   --engine <engine>                 Override the selected profile's engine for this session
   --model <model>                   Override the selected profile's model for this session
   --reasoning-effort <effort>       Override the selected profile's reasoning effort for this session
-  --normal                          Force the normal human-review workflow
+  --normal                          Opt out of vibe mode and use normal repository routing
   --dry-run                         Validate settings without starting a session
   -h, --help                        Show this help
 EOF
@@ -24,6 +24,12 @@ fail() {
   printf 'Error: %s\n' "$1" >&2
   exit 2
 }
+
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck disable=SC1091
+source "$script_dir/main-checkout-helpers.sh"
+# shellcheck disable=SC1091
+source "$script_dir/vibe-mode.sh"
 
 pending_reservation_ttl_seconds=300
 pending_start_reservation_ttl_seconds=3600
@@ -37,37 +43,6 @@ cleanup_pending_reservation() {
   [[ $pending_reservation_created == true && $pending_reservation_keep == false ]] && rm "$pending_file" 2> /dev/null || true
 }
 trap cleanup_pending_reservation EXIT
-
-main_checkout_peer_root() {
-  local peer_root
-  peer_root=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 2
-  peer_root=$(cd "$peer_root" && pwd -P) || return 2
-  [[ $peer_root == "$target_repo" ]]
-}
-
-has_registered_main_session() {
-  local peers_json="$1" label="$2" baseline_session_ids="$3" peer_cwd
-  while IFS= read -r peer_cwd; do
-    [[ -n $peer_cwd ]] || continue
-    if main_checkout_peer_root "$peer_cwd"; then
-      return 0
-    fi
-  done < <(jq -r --arg label "$label" --argjson baseline "$baseline_session_ids" '
-    .[] | select(.session_id | type == "string") as $peer |
-    select(
-      $peer.work_type == "development" and
-      $peer.label == $label and
-      (($baseline | index($peer.session_id)) == null)
-    ) |
-    $peer.cwd // empty
-  ' <<< "$peers_json")
-  return 1
-}
-
-peer_list_with_timeout() {
-  local timeout_seconds="$1"
-  ~/.claude/hooks/run-with-timeout "$timeout_seconds" a agent peer list 9>&-
-}
 
 write_pending_reservation() {
   local label="$1" baseline_session_ids="$2" ttl_seconds="${3:-$pending_reservation_ttl_seconds}" now expires_at pending_temp
@@ -225,48 +200,12 @@ if ! target_repo=$(cd "$target_repo" && pwd -P); then
   fail "Could not canonicalize the target repository root."
 fi
 
-if [[ $normal_flow == false ]]; then
-  status_attempt=1
-  while :; do
-    if vibe_status_output=$(a agent vibe status 2>&1); then
-      caller_vibe=true
-      break
-    else
-      status_code=$?
-    fi
-    if [[ $vibe_status_output == 'Vibe mode is not enabled.' || $vibe_status_output == 'Error: Vibe mode is not enabled.' ]]; then
-      caller_vibe=false
-      break
-    fi
-    if ((status_attempt == 2)); then
-      fail "Could not determine caller vibe status after retry: ${vibe_status_output:-exit $status_code}"
-    fi
-    status_attempt=$((status_attempt + 1))
-  done
-
-  repo_attempt=1
-  while :; do
-    if repo_vibe_output=$(cd "$target_repo" && a config get repo.vibe 2>&1); then
-      case "$repo_vibe_output" in
-        true | false)
-          repo_vibe=$repo_vibe_output
-          break
-          ;;
-        *)
-          repo_error="expected true or false, got: $repo_vibe_output"
-          ;;
-      esac
-    else
-      status_code=$?
-      repo_error="${repo_vibe_output:-exit $status_code}"
-    fi
-    if ((repo_attempt == 2)); then
-      fail "Could not determine repo.vibe after retry: $repo_error"
-    fi
-    repo_attempt=$((repo_attempt + 1))
-  done
-
-  [[ $caller_vibe == true && $repo_vibe == true ]] && vibe=true
+route_reason=
+if vibe=$(resolve_vibe_mode "$target_repo" "$normal_flow"); then
+  :
+else
+  exit_code=$?
+  exit "$exit_code"
 fi
 
 direct_commit=false
@@ -279,13 +218,16 @@ case "$direct_commit" in
 esac
 if [[ $vibe == true ]]; then
   direct_commit=false
+  route_reason='vibe mode requires worktree and PR'
+elif [[ $normal_flow == true && ($seen_branch == true || $seen_from == true) ]]; then
+  direct_commit=false
+  route_reason='explicit worktree options require worktree mode'
 fi
 
 if [[ $direct_commit == true && ($seen_branch == true || $seen_from == true) ]]; then
   fail "--branch and --from require worktree mode, but repo.direct_commit is true."
 fi
 
-route_reason=
 lock_state=${DELEGATE_LAUNCH_LOCK_STATE:-}
 unset DELEGATE_LAUNCH_LOCK_STATE
 lock_held=false

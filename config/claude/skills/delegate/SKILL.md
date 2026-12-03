@@ -88,7 +88,7 @@ launcher は `task.yaml` の入力を検証し、`render-task` が失敗した�
 - `--tq-task-id`: この委任作業を記録する tq task ID。対応 task がある通常委任では必ず渡す
 - `--tq-checklist-item-id`: 対応する実装チェックリストの leaf ID。無い場合は省略する
 - `--engine`、`--model`、`--reasoning-effort`: ユーザーが明示した値だけを渡す。省略時は選択中 profile の `delegate` type 設定を使う
-- `--normal`: ユーザーが通常の人間レビューを明示的に求めた場合だけ渡す。通常は付けず、launcher が呼び出し元の vibe status と対象 repo の `repo.vibe` から起動 mode を決める。vibe を選ぶための `--vibe` は指定しない
+- `--normal`: ユーザーが通常フローを明示的に求めた場合だけ渡す。通常は付けず、launcher が呼び出し元の vibe status と対象 repo の `repo.vibe` から起動 mode を決める。通常フローでは repo の direct-commit / worktree policy に従う。vibe を選ぶための `--vibe` は指定しない
 - `--dry-run`: 入力と選択した profile を確認し、session は起動しない
 - `--label`: **必須**. セッションのタイトル。`a agent watch` の TUI でセッション一覧に表示され、コンテキストスイッチ時に「このセッションで何をやっていたか」を素早く思い出すためのもの。以下のルールで生成すること:
     - 日本語 2-5 語
@@ -101,7 +101,7 @@ launcher は `task.yaml` の入力を検証し、`render-task` が失敗した�
 - `DELEGATE_DIRECT_COMMIT` / `DELEGATE_VIBE` / `DELEGATE_NORMAL`: launcher が選択した起動 mode を `render-task` に渡す
 - `DELEGATE_TASK_PURPOSE` / `DELEGATE_TQ_TASK_ID` / `DELEGATE_TQ_CHECKLIST_ITEM_ID`: launcher が worktree 作成時だけ環境に設定する。hook が branch config に記録し、`create-pr` skill が使う
 
-launcher は `--type delegate`、`--child-launch deny`、`--kind development` を固定する。呼び出し元の vibe status と対象 repo の `repo.vibe` がともに有効なら `repo.direct_commit` に関わらず worktree と PR を使う。vibe 判定コマンドが不許可条件以外で失敗した場合は、1 回再試行し、再度失敗したら起動を中止する。`--normal` はユーザーが通常フローを明示したときだけ使う。engine、model、reasoning effort はユーザーが明示した場合だけ launcher flag で渡す。Armyknife の `--agent`、`--child-launch`、`--worktree` は直接指定しない。
+launcher は `--type delegate`、`--child-launch deny`、`--kind development` を固定する。呼び出し元の vibe status と対象 repo の `repo.vibe` がともに有効なら `repo.direct_commit` に関わらず worktree と PR を使う。vibe 判定コマンドが不許可条件以外で失敗した場合は、1 回再試行し、再度失敗したら起動を中止する。`--normal` はユーザーが通常フローを明示したときだけ使い、通常の direct-commit / worktree routing を選ぶ。`--branch` または `--from` を指定した場合は worktree を使う。engine、model、reasoning effort はユーザーが明示した場合だけ launcher flag で渡す。Armyknife の `--agent`、`--child-launch`、`--worktree` は直接指定しない。
 
 呼び出し元の実効 vibe が起動時に有効なら、起動した子の継承資格は自動記録される。継承の条件と既存セッションへの grant ルールは、`project-manager` skill の「vibe coding の開始を頼まれたら」を参照する。
 
