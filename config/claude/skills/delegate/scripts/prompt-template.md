@@ -53,7 +53,7 @@ launcher が呼び出し元の vibe status と対象 repo の `repo.vibe` を確
 {{- else }}
 {{ if eq (getenv "DELEGATE_NORMAL" "false") "true" }}
 委任起動モード: 通常フローを明示
-ユーザーがこの委任に通常フローを明示したため、`vibe_mode=false` として扱う。委任元からの `<vibe-switch>` 通知では解除しない。ユーザーが指示を変更した場合だけ、`vibe-policy.md` に従って判定し直す。
+ユーザーまたは呼び出し元の skill がこの委任に通常フローを明示したため、`vibe_mode=false` として扱う。委任元からの `<vibe-switch>` 通知では解除しない。通常フローを求めた指示が変更された場合だけ、`vibe-policy.md` に従って判定し直す。
 {{- else }}
 委任起動モード: launcher が通常フローを選択
 委任元や祖先から vibe の資格を継承していても、この委任では `vibe_mode=false` とする。委任元から `<vibe-switch>` 通知を受け取った場合は、この指定を解除して `vibe-policy.md` に従って判定し直す。`<vibe-switch>` 通知がない間は `create-pr` skill の vibe 用手順や `notify-vibe` を使わず、通常フローで進める。

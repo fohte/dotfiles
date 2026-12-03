@@ -83,12 +83,13 @@ launcher は `task.yaml` の入力を検証し、`render-task` が失敗した�
 
 - `--task`: `purpose` と `goal` が空でない文字列で、任意 field の型も正しい task.yaml。launcher が既存の `render-task` で本文を作る
 - `--repo`: 対象 repo。省略時は現在の repo を使う
-- `--branch`: 既存または新規の worktree branch 名。省略時は Armyknife が prompt から作る
-- `--from`: 必要なときだけ使う base ref。direct-commit 運用では拒否される
+- `--branch`: 既存または新規の worktree branch 名。省略時は Armyknife が prompt から作る。`repo.direct_commit` が `true` の場合は自動判定 vibe mode または `--normal` が必要
+- `--from`: 必要なときだけ使う worktree base ref。`repo.direct_commit` が `true` の場合は自動判定 vibe mode または `--normal` が必要
 - `--tq-task-id`: この委任作業を記録する tq task ID。対応 task がある通常委任では必ず渡す
 - `--tq-checklist-item-id`: 対応する実装チェックリストの leaf ID。無い場合は省略する
 - `--engine`、`--model`、`--reasoning-effort`: ユーザーが明示した値だけを渡す。省略時は選択中 profile の `delegate` type 設定を使う
-- `--normal`: ユーザーが通常フローを明示的に求めた場合だけ渡す。通常は付けず、launcher が呼び出し元の vibe status と対象 repo の `repo.vibe` から起動 mode を決める。通常フローでは repo の direct-commit / worktree policy に従う。vibe を選ぶための `--vibe` は指定しない
+- `--normal`: ユーザーが通常フローを明示的に求めた場合、または呼び出し元の skill が人間のレビューを必須にしている場合に渡す。通常は付けず、launcher が呼び出し元の vibe status と対象 repo の `repo.vibe` から起動 mode を決める。通常フローでは repo の direct-commit / worktree policy に従う
+- `--vibe`: vibe mode を必須にする互換 guard。新しい呼び出しでは指定せず、許可された repo への委任は launcher に自動判定させる
 - `--dry-run`: 入力と選択した profile を確認し、session は起動しない
 - `--label`: **必須**. セッションのタイトル。`a agent watch` の TUI でセッション一覧に表示され、コンテキストスイッチ時に「このセッションで何をやっていたか」を素早く思い出すためのもの。以下のルールで生成すること:
     - 日本語 2-5 語
@@ -101,7 +102,7 @@ launcher は `task.yaml` の入力を検証し、`render-task` が失敗した�
 - `DELEGATE_DIRECT_COMMIT` / `DELEGATE_VIBE` / `DELEGATE_NORMAL`: launcher が選択した起動 mode を `render-task` に渡す
 - `DELEGATE_TASK_PURPOSE` / `DELEGATE_TQ_TASK_ID` / `DELEGATE_TQ_CHECKLIST_ITEM_ID`: launcher が worktree 作成時だけ環境に設定する。hook が branch config に記録し、`create-pr` skill が使う
 
-launcher は `--type delegate`、`--child-launch deny`、`--kind development` を固定する。呼び出し元の vibe status と対象 repo の `repo.vibe` がともに有効なら `repo.direct_commit` に関わらず worktree と PR を使う。vibe 判定コマンドが不許可条件以外で失敗した場合は、1 回再試行し、再度失敗したら起動を中止する。`--normal` はユーザーが通常フローを明示したときだけ使い、通常の direct-commit / worktree routing を選ぶ。`--branch` または `--from` を指定した場合は worktree を使う。engine、model、reasoning effort はユーザーが明示した場合だけ launcher flag で渡す。Armyknife の `--agent`、`--child-launch`、`--worktree` は直接指定しない。
+launcher は `--type delegate`、`--child-launch deny`、`--kind development` を固定する。呼び出し元の vibe が有効なら、対象 repo の `repo.vibe` を確認し、両方が有効な場合に worktree と PR を使う。呼び出し元が vibe を有効にしていない場合は対象 repo の設定を読まず、通常 routing を使う。判定エラーは 1 回再試行してから起動を中止する。`--normal` はユーザーが通常フローを明示した場合や呼び出し元の skill が人間レビューを要求する場合に使い、通常の direct-commit / worktree routing を選ぶ。`repo.direct_commit` が `true` の通常 routing で `--branch` または `--from` を指定するとエラーになり、`--normal` を明示した場合は worktree を使う。`--vibe` は vibe 許可を必須にする互換 guard である。engine、model、reasoning effort はユーザーが明示した場合だけ launcher flag で渡す。Armyknife の `--agent`、`--child-launch`、`--worktree` は直接指定しない。
 
 呼び出し元の実効 vibe が起動時に有効なら、起動した子の継承資格は自動記録される。継承の条件と既存セッションへの grant ルールは、`project-manager` skill の「vibe coding の開始を頼まれたら」を参照する。
 
@@ -176,7 +177,7 @@ dir=$(mktemp -d "$AGENT_TMPDIR/delegate.XXXXXX")
 
 `repo.direct_commit` が `true` で自動判定された vibe mode が無効な場合、launcher は main checkout の使用状況を判定する。空いていれば main checkout で起動し、commit と push を行う。未 commit の変更、呼び出し元以外の開発セッション、repo ごとの flock を取得できない場合、前回起動の登録待ち予約を確認できない場合は worktree で起動し、PR を作成する。状態の確認に失敗した場合も、main checkout が空いていると確認できない場合の衝突を避けるため、worktree に切り替える。vibe mode が有効なら常に worktree と PR を使う。
 
-`repo.direct_commit` による通常 delegate では、launcher が worktree に切り替える場合も `--branch` と `--from` は指定できない。自動判定された vibe mode は worktree 経路を使うため、この制限の対象外。worktree 起動では `DELEGATE_TASK_PURPOSE`、指定があれば TQ task metadata も渡される。
+`repo.direct_commit` が `true` の通常 delegate では `--branch` と `--from` を拒否する。`--normal` を明示して worktree 経路を選んだ場合と自動判定された vibe mode ではこれらを指定できる。worktree 起動では `DELEGATE_TASK_PURPOSE`、指定があれば TQ task metadata も渡される。
 
 ### 起動方式の判定
 

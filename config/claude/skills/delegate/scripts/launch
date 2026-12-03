@@ -7,13 +7,14 @@ Usage: launch --task <task.yaml> --label <label> [options]
 
 Options:
   --repo <path>                     Target repository (default: current repository)
-  --branch <name>                   Existing or new worktree branch name
-  --from <ref>                      Worktree base ref
+  --branch <name>                   Worktree branch (direct-commit repositories require vibe mode or --normal)
+  --from <ref>                      Worktree base ref (direct-commit repositories require vibe mode or --normal)
   --tq-task-id <id>                 tq task ID
   --tq-checklist-item-id <id>       tq checklist leaf ID
   --engine <engine>                 Override the selected profile's engine for this session
   --model <model>                   Override the selected profile's model for this session
   --reasoning-effort <effort>       Override the selected profile's reasoning effort for this session
+  --vibe                            Require vibe mode to be permitted
   --normal                          Opt out of vibe mode and use normal repository routing
   --dry-run                         Validate settings without starting a session
   -h, --help                        Show this help
@@ -42,21 +43,8 @@ pending_reservation_keep=false
 cleanup_pending_reservation() {
   [[ $pending_reservation_created == true && $pending_reservation_keep == false ]] && rm "$pending_file" 2> /dev/null || true
 }
-trap cleanup_pending_reservation EXIT
 
-write_pending_reservation() {
-  local label="$1" baseline_session_ids="$2" ttl_seconds="${3:-$pending_reservation_ttl_seconds}" now expires_at pending_temp
-  if ! now=$(date +%s); then
-    return 1
-  fi
-  expires_at=$((now + ttl_seconds))
-  pending_temp="$pending_file.$$"
-  if ! jq -cn --arg label "$label" --argjson baseline "$baseline_session_ids" --argjson expires_at "$expires_at" \
-    '{label:$label,baseline_session_ids:$baseline,expires_at:$expires_at}' > "$pending_temp" || ! mv "$pending_temp" "$pending_file"; then
-    rm "$pending_temp" 2> /dev/null || true
-    return 1
-  fi
-}
+trap cleanup_pending_reservation EXIT
 
 if [[ $# -eq 1 && ($1 == --help || $1 == -h) ]]; then
   usage
@@ -86,6 +74,7 @@ seen_tq_checklist=false
 seen_engine=false
 seen_model=false
 seen_reasoning_effort=false
+seen_vibe=false
 seen_normal=false
 original_args=("$@")
 
@@ -151,6 +140,11 @@ while (($#)); do
       seen_reasoning_effort=true
       shift 2
       ;;
+    --vibe)
+      [[ $seen_vibe == false ]] || fail "--vibe may appear once."
+      seen_vibe=true
+      shift
+      ;;
     --normal)
       [[ $seen_normal == false ]] || fail "--normal may appear once."
       normal_flow=true
@@ -170,6 +164,7 @@ done
 
 [[ $seen_task == true ]] || fail "--task is required."
 [[ $seen_label == true && -n ${label//[[:space:]]/} ]] || fail "--label is required and must not be empty."
+[[ $seen_vibe == false || $seen_normal == false ]] || fail "--vibe and --normal cannot be used together."
 [[ -f $task_file && -s $task_file ]] || fail "task.yaml must be a non-empty file."
 [[ $seen_tq_checklist == false || $seen_tq_task == true ]] || fail "--tq-checklist-item-id requires --tq-task-id."
 
@@ -207,6 +202,7 @@ else
   exit_code=$?
   exit "$exit_code"
 fi
+[[ $seen_vibe == false || $vibe == true ]] || fail "--vibe requires vibe mode to be permitted for the caller and repository."
 
 direct_commit=false
 if configured_direct_commit=$(cd "$target_repo" && a config get repo.direct_commit); then
@@ -480,7 +476,7 @@ if [[ $direct_commit == true && $lock_held == true && $dry_run == false ]]; then
       ((remaining_seconds > 0)) || break
       sleep 1
     done
-    if write_pending_reservation "$label" "$baseline_session_ids"; then
+    if write_pending_reservation "$label" "$baseline_session_ids" "$pending_reservation_ttl_seconds"; then
       pending_reservation_keep=true
       pending_reservation_created=false
       printf 'Timed out waiting for the launched session to appear; keeping a five-minute worktree reservation and releasing the main-checkout lock.\n' >&2

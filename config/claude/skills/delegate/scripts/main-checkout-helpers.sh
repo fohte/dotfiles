@@ -28,3 +28,17 @@ peer_list_with_timeout() {
   local timeout_seconds="$1"
   ~/.claude/hooks/run-with-timeout "$timeout_seconds" a agent peer list 9>&-
 }
+
+write_pending_reservation() {
+  local label="$1" baseline_session_ids="$2" ttl_seconds="$3" now expires_at pending_temp
+  if ! now=$(date +%s); then
+    return 1
+  fi
+  expires_at=$((now + ttl_seconds))
+  pending_temp="$pending_file.$$"
+  if ! jq -cn --arg label "$label" --argjson baseline "$baseline_session_ids" --argjson expires_at "$expires_at" \
+    '{label:$label,baseline_session_ids:$baseline,expires_at:$expires_at}' > "$pending_temp" || ! mv "$pending_temp" "$pending_file"; then
+    rm "$pending_temp" 2> /dev/null || true
+    return 1
+  fi
+}
