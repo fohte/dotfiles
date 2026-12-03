@@ -189,16 +189,11 @@ The branch conflicts with the base. Run the sync-base-branch skill to resolve th
 peer_cwd_belongs_to_repo() {
   local session_cwd="$1"
   local repo_worktrees="$2"
-  local worktree_line
   local worktree_path
   local session_path
 
-  while IFS= read -r worktree_line; do
-    case "$worktree_line" in
-      'worktree '*) worktree_path="${worktree_line#worktree }" ;;
-      *) continue ;;
-    esac
-
+  while IFS= read -r worktree_path; do
+    [[ -n "$worktree_path" ]] || continue
     case "$session_cwd" in
       "$worktree_path" | "$worktree_path"/*) return 0 ;;
     esac
@@ -206,11 +201,8 @@ peer_cwd_belongs_to_repo() {
 
   session_path="$session_cwd"
   while [[ -n "$session_path" ]]; do
-    while IFS= read -r worktree_line; do
-      case "$worktree_line" in
-        'worktree '*) worktree_path="${worktree_line#worktree }" ;;
-        *) continue ;;
-      esac
+    while IFS= read -r worktree_path; do
+      [[ -n "$worktree_path" ]] || continue
       if [[ "$session_path" -ef "$worktree_path" ]]; then
         return 0
       fi
