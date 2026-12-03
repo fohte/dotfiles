@@ -23,6 +23,8 @@ VOID_TAGS = {
     "param", "source", "track", "wbr",
 }
 STRUCTURE_RULES = {"excess_bold", "excess_list"}
+# yomiyasu only auto-discovers .yomiyasu-words/ from the working directory, which need not match the HTML's repository.
+YOMIYASU_WORDS_DIR = Path(__file__).resolve().parents[3] / "yomiyasu-words"
 
 
 class TextBlock:
@@ -202,7 +204,7 @@ def lint_text(lint_script: Path, lines: list[tuple[str, int | None]]) -> tuple[d
             line_map[len(markdown_lines)] = source_line
     source = "\n".join(markdown_lines) + "\n"
     result = subprocess.run(
-        [sys.executable, "-B", str(lint_script), "--json", "--strict", "-"],
+        [sys.executable, "-B", str(lint_script), "--words", str(YOMIYASU_WORDS_DIR), "--json", "--strict", "-"],
         input=source,
         capture_output=True,
         check=False,

@@ -19,19 +19,28 @@ Derived value:
 
 - `english_output`: true when `repo.visibility` is `PUBLIC` **and** `repo.language` is not `ja`, otherwise false. `repo.visibility: PUBLIC` alone does not make it true.
 - `vibe_mode`: resolve with `~/.agents/skills/delegate/references/vibe-policy.md`. Before each vibe-only report or submit, repeat both checks and continue only if the initial `vibe_mode` is still permitted.
+- `body_only_update`: true when a PR for the branch already exists (`gh pr view --json url` succeeds) and Step 0 finds no commit to push. If a later step creates a commit (for example a code fix requested during the editor review), set it back to false and return to Step 0, because that diff has not been reviewed. Commits pushed earlier are deliberately not checked for approval, so a body fix after review-fix commits does not ask for approval again.
+
+If the task directs a commit to an existing PR branch, use the direct-commit exception below and skip the PR-drafting flow. This prevents `submit` from changing that PR's title or body.
 
 Read `references/draft-manual.md` before starting Step 1. It covers Steps 1, 2 and 4.
 
 Apply every row below whose condition holds. The rows are independent of each other.
 
-| Condition                                        | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vibe_mode` is true                              | Skip crit review, notify the delegator with the draft and wait for explicit approval before submitting with `--no-review`; report PR ready after Step 8 has checked feedback and drafted replies and the Step 7 CI condition is met (CI passes, only `vrt` fails, or its Renovate stacked PR exception hands verification to the lower PR). Keep self-review and CI monitoring. Even when `is_master_push_repo` is true, create a PR from the current branch and never push to the default branch. |
-| `english_output` is true                         | Translation to English is required. The reference covers it in Step 4; Step 5 requires a Japanese-free title and body.                                                                                                                                                                                                                                                                                                                                                                             |
-| `english_output` is false                        | No translation happens.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `has_release_please` is `true`                   | Rule 1 uses Conventional Commits; otherwise `<scope>: <description>`. `scripts/render-rules` already applies it when it prints the rules.                                                                                                                                                                                                                                                                                                                                                          |
-| `scripts/find-pr-template` prints a template     | The rules embed it as the PR structure; otherwise they use the default Why/What structure. `scripts/render-rules` already applies it.                                                                                                                                                                                                                                                                                                                                                              |
-| ... and the template contains `Design decisions` | The rules include Rule 9; otherwise there is no Rule 9. `scripts/render-rules` already applies it.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Condition                                        | Effect                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task directs commits to an existing PR branch    | Skip all PR drafting and submit steps; follow `既存 PR branch への直接 commit`. This takes precedence over the other rows.                                                                                                                                                                                                                                                                                                  |
+| `vibe_mode` is true                              | Skip crit review, notify the delegator with the draft and wait for explicit approval before submitting with `--no-review`; report PR ready after Step 8 has checked feedback and drafted replies and the Step 7 CI condition is met (CI passes or only `vrt` fails). Keep self-review and CI monitoring. Even when `is_master_push_repo` is true, create a PR from the current branch and never push to the default branch. |
+| `body_only_update` is true                       | Skip the diff crit review in Step 0: the PR already carries this diff, so there is nothing new to approve. The editor review in Step 3 still applies.                                                                                                                                                                                                                                                                       |
+| `english_output` is true                         | Translation to English is required. The reference covers it in Step 4; Step 5 requires a Japanese-free title and body.                                                                                                                                                                                                                                                                                                      |
+| `english_output` is false                        | No translation happens.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `has_release_please` is `true`                   | Rule 1 uses Conventional Commits; otherwise `<scope>: <description>`. `scripts/render-rules` already applies it when it prints the rules.                                                                                                                                                                                                                                                                                   |
+| `scripts/find-pr-template` prints a template     | The rules embed it as the PR structure; otherwise they use the default Why/What structure. `scripts/render-rules` already applies it.                                                                                                                                                                                                                                                                                       |
+| ... and the template contains `Design decisions` | The rules include Rule 9; otherwise there is no Rule 9. `scripts/render-rules` already applies it.                                                                                                                                                                                                                                                                                                                          |
+
+## 既存 PR branch への直接 commit
+
+タスクが既存 PR の branch に直接変更を commit し、その PR を継続して使うよう指定している場合は、この skill の PR 作成・更新手順を実行しない。指定された既存 branch で変更を commit・push し、依頼元 skill の review/report 手順に従う。`a ai pr-draft submit` は既存 PR の title と body を更新するため実行しない。
 
 ## Step 0 より前の upstream 同期
 
@@ -54,7 +63,9 @@ upstream がない場合、別の branch、または別 remote を指す場合�
 
 ## Base branch の解決
 
-下段 PR の branch はユーザーまたは委任元が指定した場合だけ、`~/.agents/skills/create-pr/scripts/resolve-base --parent-branch <branch>` に渡す。それ以外は option なしで script を実行する。
+下段 PR の branch はユーザーまたは委任元が指定した場合だけ、`~/.agents/skills/create-pr/scripts/resolve-base --parent-branch <branch>` に渡す。次項に該当する場合を除き、それ以外は option なしで script を実行する。
+
+open PR branch から別の修正 branch を作り、default branch 向けに新しい PR を作成する場合は、ancestry による stack 自動検出を避けるため `~/.agents/skills/create-pr/scripts/resolve-base --no-stack` を使う。`--no-stack` は default branch を選び、`stack_parent_branch` と `stack_parent_pr_number` を `null` にする。`--parent-branch` と同時には指定しない。既存 PR branch へ直接 commit する作業にはこの手順を使わない。
 
 成功時は stdout の JSON から次の値を使う。判定を git / gh コマンドで組み直さない。
 
@@ -87,7 +98,7 @@ base_branch=$(gh pr view "$target_branch" --json baseRefName --jq .baseRefName)
 
 | Step | target branch を指定する方法                                                                                                                                                    |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | `crit-approval-review` の `crit story` と `crit-approval` に `--pr "$pr_url"` を渡す。PR のファイルを forge API から読むため `--remote` も渡す。push する commit はない         |
+| 0    | 実施しない (`body_only_update` は常に true)。push する commit もない                                                                                                            |
 | 1    | `render-rules --branch "$target_branch"` の出力に従って `a ai pr-draft new --branch "$target_branch"` で作成し、`draft-path --branch "$target_branch"` で draft path を取得する |
 | 2    | `lint-draft.ts "$draft_path"` と `review-draft --branch "$target_branch" "$base_branch"` を実行する                                                                             |
 | 3    | `a ai pr-draft review "$draft_path"` で editor review を行う                                                                                                                    |
@@ -97,17 +108,15 @@ base_branch=$(gh pr view "$target_branch" --json baseRefName --jq .baseRefName)
 | 7    | `gh pr checks "$target_branch" --watch` で CI を監視する                                                                                                                        |
 | 8    | 通常の条件に従う                                                                                                                                                                |
 
-Step 0 の PR review は `crit-approval-review` の PR 手順に従う。`crit-approval` は PR / range 指定の承認で default branch の commit 許可を記録しない。
-
 ## 開始時の宣言 (必須・最初の応答で実行)
 
 create-pr skill を起動したら、**最初の応答で**適用される必須ステップを列挙し、これから実行する旨を宣言すること。宣言なしに Step 1 以降に進むのは禁止。
 
-- Step 0: 未 push コミットの push (`commit` skill の push 手順に従う) と、branch の diff の crit レビュー (`crit-approval-review` skill)。`vibe_mode` では push のみ実施し、crit レビューを省く
+- Step 0: 未 push コミットの push (`commit` skill の push 手順に従う) と、branch の diff の crit レビュー (`crit-approval-review` skill)。`vibe_mode` と `body_only_update` では crit レビューを省く (`vibe_mode` では push のみ実施)
 - Step 2: `lint-draft.ts` による機械的な検査と、文脈を持たないレビュアーによる PR body のレビュー
 - Step 3-4: editor によるレビューと指示への対応。通常フローで実施し、`vibe_mode` では draft を添えて委任元へ通知し、明示的な承認を受けるまで submit しない
 
-「小さい PR だから」「変更が単純だから」「明らかに問題ないから」「効率を優先したい」を理由としたスキップは禁止。これらは典型的な自己判断スキップシグナルで、検出したら必ず実行する。skill のテキストに「必須」「スキップ禁止」と書かれているステップを Claude 側の判断で省略しない。スキップしてよいのはユーザーが該当ステップを名指しで明示的に skip 指示した場合のみ。
+「小さい PR だから」「変更が単純だから」「明らかに問題ないから」「効率を優先したい」を理由としたスキップは禁止。これらは典型的な自己判断スキップシグナルで、検出したら必ず実行する。skill のテキストに「必須」「スキップ禁止」と書かれているステップを Claude 側の判断で省略しない。スキップしてよいのはユーザーが該当ステップを名指しで明示的に skip 指示した場合と、Conditions の表が省略を定めている場合 (`vibe_mode`、`body_only_update`、既存 PR branch への直接 commit) のみ。
 
 ## 0. push と diff の crit レビュー (必須)
 
@@ -126,9 +135,9 @@ git log "origin/$base_branch..HEAD" --oneline
 
 未 push のコミットがなければ push は不要。
 
-`vibe_mode` でない場合は、push の要否にかかわらず `crit-approval-review` skill で base branch との diff をユーザーにレビューしてもらい、承認されるまで Step 1 に進まない。base ref は「Base branch の解決」の crit review の指定に従う。
+`vibe_mode` でも `body_only_update` でもない場合は、push の要否にかかわらず `crit-approval-review` skill で base branch との diff をユーザーにレビューしてもらい、承認されるまで Step 1 に進まない。base ref は「Base branch の解決」の crit review の指定に従う。
 
-通常フローでは承認後に `commit` skill の push 手順に従って loop 中の修正をまとめてコミット・push し、Step 1 に進む。`vibe_mode` では crit 承認を待たずに Step 1 に進む。
+通常フローでは承認後に `commit` skill の push 手順に従って loop 中の修正をまとめてコミット・push し、Step 1 に進む。`vibe_mode` と `body_only_update` では crit 承認を待たずに Step 1 に進む。
 
 ## 1. PR body のドラフトを作成する
 
@@ -183,7 +192,7 @@ stack を作成するには armyknife v0.1.497 以降が必要。古い `a` は 
 a ai pr-draft submit [--base <stack_parent_branch>]
 ```
 
-既存 PR がある場合は title と body を更新する。通常フローではユーザー承認済みの場合のみ submit する。
+通常の submit は既存 PR がある場合に title と body を更新する。既存 PR branch への直接 commit が指定された作業では、前述の例外に従い submit しない。通常フローではユーザー承認済みの場合のみ submit する。
 submit 直前に共通 policy を再確認する。初回判定時から許可が続いている場合だけ、Step 3 で委任元の明示的な承認を受けた後に `a ai pr-draft submit [--base <stack_parent_branch>] --no-review` を使う。それ以外は通常フローに切り替え、未実施の crit と editor review を終えて人間の承認を受けてから `--no-review` なしで submit する。
 `english_output` が true のときは、title と body に日本語が含まれていないこと。
 
@@ -224,8 +233,7 @@ task ID の branch config が無いときは、このセッション (`$TQ_SESSI
 ## 7. CI 実行を監視
 
 `gh pr checks --watch` で CI を監視。失敗したら調査・修正して再 push。
-Renovate fix の stacked PR で、呼び出し元が下段の Renovate PR を CI の検証先に指定している場合は、先に `gh pr checks <pr>` で stacked PR の check 有無を確認する。check が 1 件もなく、workflow の trigger から default branch 向け PR だけが実行対象だと確認できた場合は、stacked PR の CI を green と扱わず、そこでの watch を省略して Step 8 と `vibe-pr-ready` に進む。merge 後に下段の Renovate PR の CI を確認することを呼び出し元へ伝える。stacked PR に適用される check がある場合は通常どおり全て完了するまで watch し、failure や不明 status が残るときは報告を止める。
-`vibe_mode` では CI が green になるか、前述の stacked PR 例外に従って下段 PR へ検証を引き継げる状態になり、Step 8 も済ませた後に共通 policy を再確認する。初回判定時から許可が続いている場合だけ委任元へ報告する。許可がなくなっていた場合は vibe 報告を送らず、通常の人間レビューに委ねる。
+`vibe_mode` では CI が green になるか、`vrt` 以外の check がすべて green で `vrt` だけが失敗している状態になり、Step 8 も済ませた後に共通 policy を再確認する。初回判定時から許可が続いている場合だけ委任元へ報告する。許可がなくなっていた場合は vibe 報告を送らず、通常の人間レビューに委ねる。
 
 `vrt` commit status 以外がすべて green で、`vrt` だけが失敗しているときも報告する。GitHub Actions の check 結果をすべて確認し、残る pending status がマージをブロックしない外部 commit status (例: informational な Codecov status) だけなら、`gh pr checks --watch` を止めて報告する。failed required check はブロックとして扱う。VRT 差分の確認と承認ラベルの付与は委任元が担うため、委任先はユーザーに VRT レビューを頼まず、`vrt-approved` を待たず、自分でも付けない。リポジトリの規約が「VRT 差分はユーザーにレビューを頼む」としていても、vibe ではこの報告がその依頼の代わりになる。
 

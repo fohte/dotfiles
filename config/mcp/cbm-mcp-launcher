@@ -10,4 +10,8 @@ fi
 # daemon. Every later CBM process then refuses to start.
 export CBM_RUNTIME_DIR="${CBM_RUNTIME_DIR:-$HOME/.cache/codebase-memory-mcp/runtime}"
 mkdir -p "$CBM_RUNTIME_DIR"
+if [[ $# -eq 0 ]]; then
+  # Utility CLI calls cannot register an MCP session, so skip their setup process.
+  codebase-memory-mcp config set auto_watch false > /dev/null || exit 1
+fi
 exec codebase-memory-mcp "$@"

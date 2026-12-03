@@ -69,7 +69,7 @@ path=(
   $path
 )
 
-export DOTPATH="$(dot path)"
+export DOTPATH="${ZSH_CONFIG_HOME:A:h:h}"
 
 # `-R`: display ANSI color escape sequences in "raw" form
 # `-S`: disable line wrapping (Side-scroll to see long lines)
@@ -92,7 +92,7 @@ export SAVEHIST=100000
 export KEYTIMEOUT=1
 
 # gpg-agent
-export GPG_TTY=$(tty)
+export GPG_TTY="$TTY"
 
 export BAT_THEME=1337
 
@@ -126,8 +126,10 @@ import_env 'fzf.zsh'
 # gh is installed by mise, so github.zsh must be loaded after mise.zsh
 import_env 'github.zsh'
 
-# Calculate initial checksum of zsh config files
-export ZSH_CONFIG_CHECKSUM=$(calculate_zsh_config_checksum)
+# Calculate initial checksum only for interactive shells, which run precmd hooks.
+if [[ -o interactive ]]; then
+  export ZSH_CONFIG_CHECKSUM=$(calculate_zsh_config_checksum)
+fi
 
 # The selected role repository's overlay is loaded before machine-local config.
 # The symlink is pre-resolved by `dot deploy` to avoid shelling out here.

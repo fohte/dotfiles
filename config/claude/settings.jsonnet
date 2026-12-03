@@ -16,12 +16,6 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     // https://code.claude.com/docs/en/sub-agents.md#let-subagents-spawn-their-own-subagents
     CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: '1',
 
-    // A fork inherits the parent's whole context, so it re-bills what
-    // delegation is supposed to shed. Its availability also drops
-    // `run_in_background` from the Agent tool schema, which makes every
-    // subagent launch asynchronous with no way to opt out.
-    CLAUDE_CODE_FORK_SUBAGENT: '0',
-
     // On a macOS memory-pressure notification, Claude Code kills every
     // background Bash task at once. That takes down long-lived servers
     // started from one -- notably `crit preview`, whose launching client
@@ -202,7 +196,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     SessionStart: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook session-start' },
+          { type: 'command', command: 'a agent hook session-start', timeout: 90 },
           { type: 'command', command: '~/.claude/hooks/agent-tmpdir' },
           { type: 'command', command: '~/.claude/hooks/tq-session-start' },
           { type: 'command', command: 'gen-claude-template context' },
@@ -225,21 +219,21 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     PreCompact: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook pre-compact' },
+          { type: 'command', command: 'a agent hook pre-compact', timeout: 60 },
         ],
       },
     ],
     PostModelSwitch: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook post-model-switch' },
+          { type: 'command', command: 'a agent hook post-model-switch', timeout: 30 },
         ],
       },
     ],
     UserPromptSubmit: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook user-prompt-submit' },
+          { type: 'command', command: 'a agent hook user-prompt-submit', timeout: 30 },
         ],
       },
     ],
@@ -256,7 +250,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     PostToolUse: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook post-tool-use' },
+          { type: 'command', command: 'a agent hook post-tool-use', timeout: 60 },
         ],
       },
       {
@@ -277,28 +271,28 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     Notification: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook notification' },
+          { type: 'command', command: 'a agent hook notification', timeout: 60 },
         ],
       },
     ],
     PermissionRequest: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook permission-request' },
+          { type: 'command', command: 'a agent hook permission-request', timeout: 600 },
         ],
       },
     ],
     PermissionDenied: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook permission-denied' },
+          { type: 'command', command: 'a agent hook permission-denied', timeout: 60 },
         ],
       },
     ],
     Stop: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook stop' },
+          { type: 'command', command: 'a agent hook stop', timeout: 60 },
           // config/bin/tq fetches a Cloudflare Access token via 1Password
           // before ever reaching the CLI's own never-fail guarantee
           // (cli/src/commands/hook.ts), so a locked vault or offline network
@@ -311,7 +305,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     StopFailure: [
       {
         hooks: [
-          { type: 'command', command: 'a agent hook stop-failure' },
+          { type: 'command', command: 'a agent hook stop-failure', timeout: 60 },
         ],
       },
     ],

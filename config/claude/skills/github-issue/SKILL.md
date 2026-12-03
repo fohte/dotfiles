@@ -104,6 +104,8 @@ a gh issue-agent review <file-path>
 
 Opens a file in an editor (via tmux) for user review. The user must set `submit: true` in the frontmatter to approve. For files without YAML frontmatter (e.g., comment files with HTML comment metadata), a temporary `submit: false` frontmatter is prepended and stripped after review.
 
+Before every `review` run, rewrite Japanese text in the file with `/yomiyasu` (Codex: `$yomiyasu`), passing `<file-path>` as its input. The file lives outside git, so pass `--words ~/ghq/github.com/fohte/dotfiles/config/claude/yomiyasu-words` to yomiyasu's `run` and `lint` commands. yomiyasu saves its final draft under `$AGENT_TMPDIR` and leaves the input untouched, so apply the draft back to `<file-path>` with Edit, keeping the frontmatter and metadata comments. When re-running after exit code 1, rewrite only the text you added or changed and keep the user's wording as is.
+
 Run this in the background:
 
 - Claude Code: `run_in_background: true`. Wait for the `<task-notification>`; do not poll.
@@ -222,7 +224,7 @@ An empty result means the link was not created, even if `push` reported success.
 These rules MUST NEVER be violated, regardless of context or convenience.
 
 1. NEVER call `a gh issue-agent push` without first running `a gh issue-agent review` on every changed file and having the user approve each one (by setting `submit: true` in the frontmatter). The `push` command verifies `.approve` files exist for all changed files and will reject the push if any file is unapproved. No exceptions - not even when "continuing from a previous session", "the content was already reviewed", or "the changes are minor". If `a gh issue-agent review` was not run in the current conversation turn, the content has NOT been reviewed.
-2. NEVER put flow information (investigation results, root cause analysis, data tables, timeline of events, action items, options/choices) in the issue body. The issue body is for static, structural content only: WHY (motivation, severity, risk) and WHAT (strategic intent, completion criteria). All flow information goes in comments.
+2. NEVER put flow information (investigation results, root cause analysis, data tables, timeline of events, action items, options/choices) in the issue body. The issue body is for static content that does not change as work progresses (why the issue exists, what will be done, severity, risk). All flow information goes in comments. The body's headings and structure follow the repository's issue template, or the format of existing issues if there is no template; do not impose a fixed structure of your own.
 3. NEVER push issue body changes and new comments in the same `push` command. Each must be reviewed (`a gh issue-agent review` with `submit: true`) and pushed separately. Edit the issue body first, get approval, push it, then create the comment, get approval, push it.
 4. NEVER paraphrase, summarize, or edit external text provided by the user (e.g., support correspondence, Slack messages, email threads). Copy-paste the original text exactly as-is. The only acceptable changes are formatting adjustments for Markdown rendering (e.g., adding `>` for quotes). If the user provides text to include in a comment, use it verbatim.
 5. NEVER duplicate content that already exists in the issue's other comments. Before writing a new comment, read all existing comments and exclude any information already present. For example, if a support inquiry was already posted in an earlier comment, only include subsequent replies in the new comment.
@@ -236,13 +238,13 @@ Before writing anything, classify each piece of information:
 
 | Content type      | Where it belongs | Examples                                                                                                      |
 | ----------------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| Static/structural | Issue body       | Why this issue exists, what the goal is, completion criteria, severity/urgency                                |
+| Static/structural | Issue body       | Why this issue exists, what the goal is, severity/urgency                                                     |
 | Flow/temporal     | Comment          | Investigation results, root cause findings, data analysis, proposed options, progress updates, decisions made |
 
 The test: "Will this content change as work progresses?" If yes → comment. If no → issue body.
 
 - Bad: Issue body contains `## 原因` or `## 調査結果` or `## 対応方針の選択肢`
-- Good: Issue body contains only WHY + WHAT. Investigation results posted as a separate comment
+- Good: Issue body contains only static content (why / what / severity), laid out per the repository's template or existing issues. Investigation results posted as a separate comment
 
 ## Workflow: First Analyze, Then Act
 
@@ -300,7 +302,7 @@ Before writing anything, complete all necessary research. The goal is to write a
     - If no templates or user prefers blank: `a gh issue-agent init issue --no-template`
     - **IMPORTANT**: Never assume `--no-template` without checking templates first
 3. Edit the file at `~/.cache/gh-issue-agent/<owner>/<repo>/new/issue.md`
-4. Run `a gh issue-agent review <file-path>` in the background (see [Review](#review-approve-before-push) for how each agent waits for it) to open in terminal + Neovim for user review. This command blocks until the user closes the editor, so it will complete when the user finishes reviewing.
+4. Rewrite Japanese text with `/yomiyasu` per [Review](#review-approve-before-push), then run `a gh issue-agent review <file-path>` in the background (see [Review](#review-approve-before-push) for how each agent waits for it) to open in terminal + Neovim for user review. This command blocks until the user closes the editor, so it will complete when the user finishes reviewing.
 5. **STOP and wait for the background command to complete**, then dispatch on the exit code per [Review exit codes](#review-exit-codes).
 6. Create the issue: `a gh issue-agent push ~/.cache/gh-issue-agent/<owner>/<repo>/new` (the push command verifies `.approve` files exist for all changed files)
     - On success, the directory is renamed to `<issue-number>/`
@@ -309,7 +311,7 @@ Before writing anything, complete all necessary research. The goal is to write a
 
 1. Pull the issue: `a gh issue-agent pull <issue-number>`
 2. Edit `issue.md` or `metadata.json` in `~/.cache/gh-issue-agent/<owner>/<repo>/<issue-number>/`
-3. Run `a gh issue-agent review <file-path>` in the background (see [Review](#review-approve-before-push) for how each agent waits for it) to open the edited file in terminal + Neovim for user review. This command blocks until the user closes the editor.
+3. Rewrite Japanese text with `/yomiyasu` per [Review](#review-approve-before-push), then run `a gh issue-agent review <file-path>` in the background (see [Review](#review-approve-before-push) for how each agent waits for it) to open the edited file in terminal + Neovim for user review. This command blocks until the user closes the editor.
 4. **STOP and wait for the background command to complete**, then dispatch on the exit code per [Review exit codes](#review-exit-codes).
 5. Apply changes: `a gh issue-agent push <issue-number>` (the push command verifies `.approve` files exist for all changed files)
 
@@ -321,7 +323,7 @@ Use this when the content should be added to or modified in an existing comment,
 2. List comments: `ls ~/.cache/gh-issue-agent/<owner>/<repo>/<issue-number>/comments/`
 3. Read the target comment file (identified from Step 1 analysis)
 4. Edit the comment file directly
-5. Run `a gh issue-agent review <file-path>` in the background (see [Review](#review-approve-before-push) for how each agent waits for it) for user review. This command blocks until the user closes the editor.
+5. Rewrite Japanese text with `/yomiyasu` per [Review](#review-approve-before-push), then run `a gh issue-agent review <file-path>` in the background (see [Review](#review-approve-before-push) for how each agent waits for it) for user review. This command blocks until the user closes the editor.
 6. **STOP and wait for the background command to complete**, then dispatch on the exit code per [Review exit codes](#review-exit-codes).
 7. Push changes: `a gh issue-agent push <issue-number>` (the push command verifies `.approve` files exist)
 
@@ -338,7 +340,7 @@ Use this ONLY when a completely new, separate comment is needed. Do NOT use this
 1. Pull the issue first (if not already): `a gh issue-agent pull <issue-number>`
 2. Generate comment boilerplate: `a gh issue-agent init comment <issue-number>`
 3. Edit the generated file in `~/.cache/gh-issue-agent/<owner>/<repo>/<issue-number>/comments/`
-4. Run `a gh issue-agent review <file-path>` in the background (see [Review](#review-approve-before-push) for how each agent waits for it) for user review. This command blocks until the user closes the editor.
+4. Rewrite Japanese text with `/yomiyasu` per [Review](#review-approve-before-push), then run `a gh issue-agent review <file-path>` in the background (see [Review](#review-approve-before-push) for how each agent waits for it) for user review. This command blocks until the user closes the editor.
 5. **STOP and wait for the background command to complete**, then dispatch on the exit code per [Review exit codes](#review-exit-codes).
 6. Push changes: `a gh issue-agent push <issue-number>` (the push command verifies `.approve` files exist)
 
@@ -365,7 +367,7 @@ Use this ONLY when a completely new, separate comment is needed. Do NOT use this
 
 **まず ~/.agents/skills/github-issue/writing-guide.md を読み込むこと。** Issue 本文とコメントの書き方ルールが定義されている。
 
-日本語の文体・表現については `yomiyasu` skill の規範にも従う (非生物主語の解体、比喩動詞の具体化など)。
+日本語の本文・コメントは、[Review](#review-approve-before-push) の手順どおり `review` に出す前に毎回 `/yomiyasu` で書き直す。規範を意識して書くだけでは skill の実行が漏れ、AI っぽい表現が残ったままユーザーに届く。
 
 ## Notes
 

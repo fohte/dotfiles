@@ -61,4 +61,92 @@ export TQ_HEADERS_JSON="$headers_json"
 # directly to talk to a non-production API; it needs no token.
 export TQ_API_URL='https://tq.fohte.net'
 
+# The CLI loads the tq repo's `.ts` sources, which only the Node pinned by that
+# repo can run, while the pnpm shim uses whichever `node` PATH resolves.
+if [[ -n "${GHQ_ROOT:-}" ]]; then
+  ghq_root=$GHQ_ROOT
+elif ghq_root=$(git config --path --get ghq.root); then
+  :
+else
+  ghq_root="$HOME/ghq"
+fi
+
+# Resolve ghq's configured root directly to avoid scanning every cloned repository.
+tq_repo="$ghq_root/github.com/fohte/tq"
+if [[ ! -d "$tq_repo" ]]; then
+  tq_repo=$(ghq list -e -p fohte/tq)
+fi
+if [[ -z "$tq_repo" ]]; then
+  echo 'tq: fohte/tq is not cloned; the CLI needs its sources.' >&2
+  echo "Run 'ghq get fohte/tq'." >&2
+  exit 1
+fi
+
+# MISE_NO_CONFIG skips the cwd's config, whose [env] `exec()` entries (the tq
+# repo has some) would otherwise run on every call. `-f` still reads the file.
+# Assumes `tools.node` is a plain version string, not a table.
+mise_toml="$tq_repo/.mise.toml"
+# Keep callers from redirecting the Node executable through XDG_CACHE_HOME.
+node_cache="$HOME/.cache/tq-wrapper/node"
+cached_mise_toml=''
+cached_node_bin=''
+if [[ -r "$node_cache" ]]; then
+  {
+    IFS= read -r cached_mise_toml || true
+    IFS= read -r cached_node_bin || true
+  } < "$node_cache"
+fi
+
+node_cache_tmp=''
+node_cache_stamp=''
+cleanup_node_cache() {
+  [[ -z "$node_cache_tmp" ]] || rm -f "$node_cache_tmp" || true
+  [[ -z "$node_cache_stamp" ]] || rm -f "$node_cache_stamp" || true
+}
+
+# Cache the binary path because pnpm's shim selects Node through PATH.
+if [[ -f "$mise_toml" && "$cached_mise_toml" == "$mise_toml" && "$node_cache" -nt "$mise_toml" && -x "$cached_node_bin" ]]; then
+  node_bin=$cached_node_bin
+else
+  if mkdir -p "${node_cache%/*}"; then
+    if node_cache_stamp=$(mktemp "$node_cache.stamp.XXXXXX"); then
+      trap cleanup_node_cache EXIT
+    else
+      echo 'tq: unable to create the Node cache timestamp; continuing without caching.' >&2
+    fi
+  else
+    echo 'tq: unable to create the Node cache directory; continuing without caching.' >&2
+  fi
+
+  node_version=$(MISE_NO_CONFIG=1 mise config get -f "$mise_toml" tools.node)
+  node_bin="$(MISE_NO_CONFIG=1 mise where "node@$node_version")/bin/node"
+  if [[ ! -x "$node_bin" ]]; then
+    echo "tq: Node for version $node_version is not executable at $node_bin." >&2
+    exit 1
+  fi
+
+  if [[ -n "$node_cache_stamp" ]]; then
+    if node_cache_tmp=$(mktemp "$node_cache.XXXXXX"); then
+      if ! printf '%s\n%s\n' "$mise_toml" "$node_bin" > "$node_cache_tmp"; then
+        echo 'tq: unable to write the Node cache; continuing without caching.' >&2
+      elif ! touch -r "$node_cache_stamp" "$node_cache_tmp"; then
+        echo 'tq: unable to set the Node cache timestamp; continuing without caching.' >&2
+      elif ! mv "$node_cache_tmp" "$node_cache"; then
+        echo 'tq: unable to save the Node cache; continuing without caching.' >&2
+      else
+        node_cache_tmp=''
+      fi
+    else
+      echo 'tq: unable to create the Node cache; continuing without caching.' >&2
+    fi
+  fi
+fi
+
+PATH="${node_bin%/*}:$PATH"
+
+if [[ -n "$node_cache_tmp" || -n "$node_cache_stamp" ]]; then
+  cleanup_node_cache
+  trap - EXIT
+fi
+
 exec "$real_tq" "$@"
