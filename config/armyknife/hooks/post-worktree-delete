@@ -123,7 +123,7 @@ check_worktree_conflicts() {
   local peers_json="$6"
   local state_file="$7"
   local state_lock="$8"
-  local repo_common_dir="$9"
+  local repo_worktrees="$9"
   local branch_oid
   local merge_status
   local worktree_real_path
@@ -152,7 +152,7 @@ check_worktree_conflicts() {
 
   conflict_key="$base_ref:$base_oid:$branch_name:$branch_oid"
   if [[ "$peer_worktrees_resolved" != true ]]; then
-    resolve_peer_worktrees "$repo_common_dir" "$peers_json" || return 0
+    resolve_peer_worktrees "$peers_json" "$repo_worktrees" || return 0
     peer_worktrees_resolved=true
   fi
 
@@ -187,31 +187,43 @@ The branch conflicts with the base. Run the sync-base-branch skill to resolve th
 }
 
 resolve_peer_worktrees() {
-  local repo_common_dir="$1"
-  local peers_json="$2"
+  local peers_json="$1"
+  local repo_worktrees="$2"
   local peers_tsv
   local session_id
   local session_cwd
-  local session_paths
+  local worktree_line
+  local worktree_path
+  local session_in_repo
   local session_worktree_root
-  local session_common_dir
   local session_real_worktree_root
-  local session_real_common_dir
 
   peers_tsv="$(jq -r '.[] | select(.status != "ended") | select((.session_id | type) == "string") | select((.cwd | type) == "string") | [.session_id, .cwd] | @tsv' <<< "$peers_json")" || return 1
 
   while IFS=$'\t' read -r session_id session_cwd; do
     [[ -n "$session_id" && -n "$session_cwd" ]] || continue
-    session_paths="$(git -C "$session_cwd" rev-parse --show-toplevel --git-common-dir)" || continue
-    session_worktree_root="${session_paths%%$'\n'*}"
-    session_common_dir="${session_paths#*$'\n'}"
-    [[ -n "$session_worktree_root" && -n "$session_common_dir" ]] || continue
+    session_in_repo=false
+    while IFS= read -r worktree_line; do
+      case "$worktree_line" in
+        'worktree '*) worktree_path="${worktree_line#worktree }" ;;
+        *) continue ;;
+      esac
+
+      if [[ "$worktree_path" == / ]]; then
+        case "$session_cwd" in
+          /*) session_in_repo=true ;;
+        esac
+      else
+        case "$session_cwd" in
+          "$worktree_path" | "$worktree_path"/*) session_in_repo=true ;;
+        esac
+      fi
+      [[ "$session_in_repo" == true ]] && break
+    done <<< "$repo_worktrees"
+    [[ "$session_in_repo" == true ]] || continue
+
+    session_worktree_root="$(git -C "$session_cwd" rev-parse --show-toplevel)" || continue
     session_real_worktree_root="$(cd -P "$session_worktree_root" && pwd)" || continue
-    if [[ "$session_common_dir" != /* ]]; then
-      session_common_dir="$session_cwd/$session_common_dir"
-    fi
-    session_real_common_dir="$(cd -P "$session_common_dir" && pwd)" || continue
-    [[ "$session_real_common_dir" == "$repo_common_dir" ]] || continue
     peer_worktrees+="$session_id"$'\t'"$session_real_worktree_root"$'\n'
   done <<< "$peers_tsv"
 }
@@ -222,6 +234,7 @@ notify_conflicts_in_remaining_worktrees() {
   local base_oid
   local peers_json
   local worktrees
+  local repo_worktree_paths=""
   local line
   local worktree_path=""
   local branch_name=""
@@ -236,6 +249,12 @@ notify_conflicts_in_remaining_worktrees() {
 
   while IFS= read -r line; do
     case "$line" in
+      'worktree '*) repo_worktree_paths+="${line#worktree }"$'\n' ;;
+    esac
+  done <<< "$worktrees"
+
+  while IFS= read -r line; do
+    case "$line" in
       'worktree '*)
         worktree_path="${line#worktree }"
         branch_name=""
@@ -247,7 +266,7 @@ notify_conflicts_in_remaining_worktrees() {
         if [[ -n "$worktree_path" ]]; then
           check_worktree_conflicts \
             "$repo_root" "$base_ref" "$base_oid" "$worktree_path" "$branch_name" \
-            "$peers_json" "$state_file" "$state_lock" "$git_common_dir"
+            "$peers_json" "$state_file" "$state_lock" "$repo_worktree_paths"
           worktree_path=""
           branch_name=""
         fi
