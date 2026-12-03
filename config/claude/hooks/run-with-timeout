@@ -21,11 +21,18 @@ exec perl -MPOSIX=setpgid -e '
     select undef, undef, undef, 0.05;
     kill "KILL", -$pid;
   };
-  $SIG{ALRM} = sub {
+  my $stop_and_exit = sub {
+    my ($exit_code) = @_;
     $stop_group->();
     waitpid($pid, 0);
-    exit 124;
+    exit $exit_code;
   };
+  $SIG{ALRM} = sub {
+    $stop_and_exit->(124);
+  };
+  $SIG{HUP} = sub { $stop_and_exit->(129); };
+  $SIG{INT} = sub { $stop_and_exit->(130); };
+  $SIG{TERM} = sub { $stop_and_exit->(143); };
 
   alarm $timeout;
   waitpid($pid, 0);

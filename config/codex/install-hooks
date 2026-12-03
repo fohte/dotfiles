@@ -24,10 +24,9 @@ fi
 
 # tab-separated: event, matcher regex, command, [timeout seconds]
 #
-# Append-only: Codex hook IDs include `source_path:event:group:handler`, so
-# inserting before an existing entry shifts the IDs of every later hook.
-# Mutate timeout fields in place so existing hook positions do not move.
-# Codex may still require review for a changed definition; warn when that happens.
+# Keep entries append-only: Codex hook IDs include `source_path:event:group:handler`,
+# so inserting before existing hooks changes later IDs. Update timeouts in place
+# and warn when definitions change.
 #
 # tq hooks: `--provider codex` is required because tq defaults to `claude_code`,
 # which would record Codex sessions as Claude Code. `|| true` is needed because
