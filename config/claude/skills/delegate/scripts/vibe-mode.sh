@@ -1,3 +1,10 @@
+forward_vibe_status_warnings() {
+  local output="$1" line
+  while IFS= read -r line; do
+    [[ $line == Warning:* ]] && printf '%s\n' "$line" >&2
+  done <<< "$output"
+}
+
 is_vibe_disabled_message() {
   local output="$1" line matched=false
   while IFS= read -r line; do
@@ -31,6 +38,7 @@ resolve_vibe_mode() {
     else
       status_code=$?
     fi
+    forward_vibe_status_warnings "$vibe_status_output"
     if ((status_code == 0)); then
       caller_vibe=true
       break
