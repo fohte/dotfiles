@@ -180,13 +180,17 @@ function formatRateLimit(
   return `${label}: ${color}${pct}%\x1b[0m${remaining}${pace}`
 }
 
-function recordUsage(input: string): void {
+async function recordUsage(input: string): Promise<void> {
   try {
     const subprocess = Bun.spawn(['a', 'agent', 'usage', 'record'], {
-      stdin: new Blob([input]),
+      stdin: 'pipe',
       stdout: 'ignore',
       stderr: 'ignore',
     })
+    // A Blob stdin is written asynchronously, so the child sees EOF when this
+    // process exits first. Flush into the pipe before detaching instead.
+    subprocess.stdin.write(input)
+    await subprocess.stdin.end()
     subprocess.unref()
   } catch {
     // Keep status-line output independent of `a` availability.
@@ -257,7 +261,7 @@ async function main() {
   }
 
   process.stdout.write(parts.join(' | '))
-  recordUsage(input)
+  await recordUsage(input)
 
   if (role === 'private' && data.session_id && data.rate_limits) {
     const stateDir = getRateLimitStateDir()
