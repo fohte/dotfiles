@@ -187,8 +187,8 @@ async function recordUsage(input: string): Promise<void> {
       stdout: 'ignore',
       stderr: 'ignore',
     })
-    // A Blob stdin is written asynchronously, so the child sees EOF when this
-    // process exits first. Flush into the pipe before detaching instead.
+    // stdin must be fully flushed before this process exits; otherwise the
+    // detached child reads empty input.
     subprocess.stdin.write(input)
     await subprocess.stdin.end()
     subprocess.unref()
