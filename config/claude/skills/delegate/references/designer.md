@@ -6,6 +6,8 @@ designer がいる repo では、画面に出るものを変える実装を、�
 
 designs の `origin/HEAD` に repo のディレクトリが 1 つ以上ある場合、その repo には designer がいる。checkout の作業ツリーではなく fetch 後の `origin/HEAD` を使う。
 
+designs 内の path では、`<repo>` は owner を除いた repo 名、`<app>` は repo 内の app の path を指す。
+
 まず designs の clone が存在するか確認する。clone が無ければ通常どおり委任し、以下のコマンドは実行しない。
 
 ```bash
