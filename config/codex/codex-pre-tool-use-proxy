@@ -31,10 +31,14 @@ fi
 
 if [[ -n "$runok_output" ]]; then
   if [[ -n "$session_id" ]]; then
-    runok_output=$(jq '
+    runok_output=$(jq --arg session_id "$session_id" '
       if .hookSpecificOutput.permissionDecision == "allow" and
         (.hookSpecificOutput.updatedInput.command | type == "string") then
-        .hookSpecificOutput.updatedInput.command |= ("a agent bg auto -- " + @sh)
+        .hookSpecificOutput.updatedInput.command |= (
+          "ARMYKNIFE_SESSION_ID=" + ($session_id | @sh) +
+          " CODEX_SESSION_ID=" + ($session_id | @sh) +
+          " a agent bg auto -- " + @sh
+        )
       else . end
     ' <<< "$runok_output")
   fi
