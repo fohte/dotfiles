@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+
+# continuum.tmux puts a #() save command in status-right, which runs on every status redraw.
+CONTINUUM_DIR="$HOME/.config/tmux/plugins/tmux-continuum"
+TMUX_SERVER_PID="$(printf '%s' "${TMUX:-}" | cut -d',' -f2)"
+LOG_FILE='/tmp/tmux-continuum-save-loop.log'
+
+if [ -z "$TMUX_SERVER_PID" ]; then
+  exit 0
+fi
+
+# shellcheck disable=SC1091 # Continuum is installed outside the repository, so ShellCheck cannot resolve this runtime path.
+source "$CONTINUUM_DIR/scripts/helpers.sh"
+
+server_start_time="$(tmux display-message -p -F '#{start_time}')"
+restore_max_delay="$(get_tmux_option '@continuum-restore-max-delay' '10')"
+server_just_started=false
+if [ -z "$server_start_time" ] || [ "$server_start_time" -gt "$(($(date +%s) - restore_max_delay))" ]; then
+  server_just_started=true
+  "$CONTINUUM_DIR/scripts/continuum_restore.sh" >> "$LOG_FILE" 2>&1 &
+fi
+
+another_tmux_server_running() {
+  if [ "$server_just_started" = true ]; then
+    another_tmux_server_running_on_startup
+  else
+    [ "$(number_tmux_processes_except_current_server)" -gt "$(number_current_server_client_processes)" ]
+  fi
+}
+
+if another_tmux_server_running; then
+  exit 0
+fi
+
+if [ -z "$(tmux show-option -gqv @continuum-save-last-timestamp)" ]; then
+  tmux set-option -gq @continuum-save-last-timestamp "$(date +%s)"
+fi
+
+while [ "$TMUX_SERVER_PID" = "$(tmux display -p '#{pid}')" ]; do
+  "$CONTINUUM_DIR/scripts/continuum_save.sh" >> "$LOG_FILE" 2>&1
+  sleep 60
+done

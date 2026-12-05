@@ -1,0 +1,4 @@
+# Skip compounds such as 見直し and やり直し; they are not the opened-up 修正.
+使う語: 直し → 修正	(?<![いきぎしちびみりえけげせてねべめれを見出手仕])直し(?=[をがはもにでのとへやか、。,.)）」\s]|$)
+# Skip 必要, 重要 and similar compounds ending in 要.
+使う語: 要る → 必要	(?<![必重主需概摘不肝緊])要(?:る|らな|らず|り|った|って|れば|ろう)

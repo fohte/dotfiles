@@ -15,8 +15,11 @@
 input=$(cat)
 
 # Keep the one-time retry approval for arbitration with this tool's guards.
-armyknife_output=$(echo "$input" | a agent hook pre-tool-use)
+armyknife_output=$(~/.claude/hooks/run-with-timeout 10 a agent hook pre-tool-use <<< "$input")
 armyknife_status=$?
+if [ "$armyknife_status" -eq 124 ]; then
+  echo "armyknife pre-tool-use hook timed out after 10 seconds; continuing without its allow decision." >&2
+fi
 armyknife_allowed=false
 if [ "$armyknife_status" -eq 0 ] && jq -es '
   length == 1
@@ -65,7 +68,11 @@ case "$tool_name" in
     if [ -z "$agent_id" ]; then
       session_id=$(echo "$input" | jq -r '.session_id // empty')
       if [ -n "$session_id" ]; then
-        peers_json=$(a agent peer list) || peers_json=
+        peer_list_status=0
+        peers_json=$(~/.claude/hooks/run-with-timeout 5 a agent peer list 9>&-) || peer_list_status=$?
+        if [ "$peer_list_status" -eq 124 ]; then
+          enter_worktree_deny_reason="Peer lookup timed out; EnterWorktree requires a known designer session."
+        fi
         if [ -n "$peers_json" ] && echo "$peers_json" | jq -e --arg session_id "$session_id" \
           'any(.[]; .session_id == $session_id and .work_type == "designer")' > /dev/null; then
           if [ "$armyknife_allowed" = true ]; then
@@ -75,7 +82,8 @@ case "$tool_name" in
         fi
       fi
     fi
-    guard_output=$(jq -nc '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "EnterWorktree is disabled. Use the delegate skill to spawn work in a worktree."}}')
+    enter_worktree_deny_reason="${enter_worktree_deny_reason:-EnterWorktree is disabled. Use the delegate skill to spawn work in a worktree.}"
+    guard_output=$(jq -nc --arg reason "$enter_worktree_deny_reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}')
     if [ "$armyknife_allowed" = true ]; then
       printf '%s' "$guard_output" | ~/.claude/hooks/pre-tool-use-retry-approval "$armyknife_output" 0
     else
@@ -92,6 +100,17 @@ case "$tool_name" in
     exit $?
     ;;
   AskUserQuestion)
+    if [ "$armyknife_status" -eq 0 ] && jq -es '
+      length == 1
+      and (.[0] | type == "object")
+      and (.[0].hookSpecificOutput | type == "object")
+      and .[0].hookSpecificOutput.hookEventName == "PreToolUse"
+      and .[0].hookSpecificOutput.permissionDecision == "deny"
+      and (.[0].hookSpecificOutput.permissionDecisionReason | type == "string" and length > 0)
+    ' <<< "$armyknife_output" > /dev/null 2>&1; then
+      printf '%s\n' "$armyknife_output"
+      exit 0
+    fi
     run_guard ~/.claude/hooks/ask-user-question-guard
     exit $?
     ;;
@@ -120,7 +139,7 @@ if [ "$tool_name" != "Bash" ]; then
 fi
 
 # Runs in a command substitution below, so each `exit` only ends the branch and
-# its output still flows to bash-bg-timeout-default.
+# its output still flows to bash-foreground-timeout-cap.
 bash_permission() {
   # runok hook emits a hookSpecificOutput JSON with permissionDecision
   # (allow|ask|deny) for a matched rule, and may also include updatedInput
@@ -179,7 +198,7 @@ bash_permission() {
 }
 
 output=$(bash_permission)
-output=$(~/.claude/hooks/bash-bg-timeout-default "$output" <<< "$input")
+output=$(~/.claude/hooks/bash-foreground-timeout-cap "$output" <<< "$input")
 
 if [ "$armyknife_allowed" = true ]; then
   output=$(printf '%s' "$output" | ~/.claude/hooks/pre-tool-use-retry-approval "$armyknife_output" 0)

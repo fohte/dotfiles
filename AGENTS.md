@@ -53,6 +53,8 @@ linked worktree (`.worktrees/<name>` など) からの `dot deploy` / `dot refre
 
 更新時は `opensrc path nanaism/yomiyasu@<tag>` で upstream を取得し、`skills/yomiyasu/` をコピー先へ同期してから、`SKILL.md` の 12 行目に同じ変更を手で入れ直す。`.prettierignore` の除外を維持し、`diff -r` で他の差分がないことを確認する。
 
+利用者共通の語の一覧は `config/claude/yomiyasu-words/` に置く (`~/.claude/` には展開されない)。yomiyasu は作業ディレクトリの git 最上位の `.yomiyasu-words/` しか自動で探さないため、呼び出し側が `--words` で渡す (`config/agents/AGENTS.md` の「ライティング」節)。
+
 ## ツールバージョン管理
 
 ### mise
