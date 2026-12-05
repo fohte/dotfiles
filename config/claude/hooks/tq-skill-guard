@@ -7,15 +7,117 @@ if [ -z "$command" ]; then
   exit 0
 fi
 
-tq_prefix='(^|[[:space:];&|()])tq([[:space:]]+(--author(=|[[:space:]])[^[:space:];&|()]+|--[[:alnum:]][[:alnum:]-]*))*[[:space:]]+'
-skill=
-if [[ "$command" =~ ${tq_prefix}task[[:space:]]+create([[:space:];&|()]|$) ]]; then
-  skill=track-in-tq
-elif [[ "$command" =~ ${tq_prefix}checklist[[:space:]]+create([[:space:];&|()]|$) ]] ||
-  [[ "$command" =~ ${tq_prefix}checklist[[:space:]]+item[[:space:]]+add([[:space:];&|()]|$) ]]; then
-  skill=split-into-prs
-else
+skill=$(
+  python3 - "$command" << 'PY'
+import shlex
+import sys
+
+
+SHELLS = {"bash", "dash", "ksh", "sh", "zsh"}
+SEPARATORS = {";", "&&", "||", "|", "&", "(", ")", "{", "}"}
+CONTROL_WORDS = {"do", "else", "elif", "if", "then", "until", "while"}
+
+
+def tokenize(source):
+    lexer = shlex.shlex(source, posix=True, punctuation_chars=";&|(){}")
+    lexer.whitespace_split = True
+    lexer.commenters = "#"
+    return list(lexer)
+
+
+def command_skill(source, depth=0):
+    if depth > 8:
+        return None
+
+    try:
+        tokens = tokenize(source)
+    except ValueError:
+        return None
+
+    command_start = True
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token in SEPARATORS:
+            command_start = True
+            index += 1
+            continue
+        if token in CONTROL_WORDS or token in {"!", "time"}:
+            command_start = True
+            index += 1
+            continue
+        if not command_start:
+            index += 1
+            continue
+
+        command_start = False
+        executable = token.rsplit("/", 1)[-1]
+        if executable == "tq":
+            argument = index + 1
+            while argument < len(tokens) and tokens[argument].startswith("--"):
+                option = tokens[argument]
+                if option == "--author" and argument + 1 < len(tokens):
+                    argument += 2
+                else:
+                    argument += 1
+            if argument + 1 < len(tokens) and tokens[argument : argument + 2] == ["task", "create"]:
+                return "track-in-tq"
+            if argument + 1 < len(tokens) and tokens[argument : argument + 2] == ["checklist", "create"]:
+                return "split-into-prs"
+            if argument + 2 < len(tokens) and tokens[argument : argument + 3] == ["checklist", "item", "add"]:
+                return "split-into-prs"
+        elif executable in SHELLS:
+            argument = index + 1
+            while argument < len(tokens) and tokens[argument] not in SEPARATORS:
+                option = tokens[argument]
+                if option in {"-c", "--command"}:
+                    if argument + 1 < len(tokens):
+                        nested = command_skill(tokens[argument + 1], depth + 1)
+                        if nested:
+                            return nested
+                    break
+                if option.startswith("-") and "c" in option[1:] and not option.startswith("--"):
+                    if argument + 1 < len(tokens):
+                        nested = command_skill(tokens[argument + 1], depth + 1)
+                        if nested:
+                            return nested
+                    break
+                argument += 1
+        index += 1
+
+    return None
+
+
+skill = command_skill(sys.argv[1])
+if skill:
+    print(skill)
+PY
+)
+parser_status=$?
+if [ "$parser_status" -ne 0 ]; then
+  jq -nc '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "Unable to inspect this shell command. Call track-in-tq or split-into-prs before running TQ writes."
+    }
+  }'
   exit 0
+fi
+if [ -z "$skill" ]; then
+  exit 0
+fi
+
+session_id=$(jq -r '.session_id // empty' <<< "$input")
+case "$session_id" in
+  *[!a-zA-Z0-9_-]* | '') session_id= ;;
+esac
+cache_file=
+if [ -n "$AGENT_TMPDIR" ] && [ -n "$session_id" ]; then
+  cache_file="$AGENT_TMPDIR/tq-skill-guard.$session_id.$skill"
+  if [ -f "$cache_file" ]; then
+    exit 0
+  fi
 fi
 
 transcript_path=$(jq -r '.transcript_path // empty' <<< "$input")
@@ -23,11 +125,18 @@ if [ -n "$transcript_path" ] && [ -r "$transcript_path" ] &&
   jq -e --arg skill "$skill" '
     select(
       any(.. | objects; .type? == "tool_use" and .name? == "Skill" and .input.skill? == $skill)
-      or any(.. | strings;
-        contains("<command-name>/" + $skill + "</command-name>")
-        or contains("<command-name>" + $skill + "</command-name>"))
+      or (
+        .type? == "user"
+        and any(.message.content[]?;
+          .type == "text"
+          and ((.text // "") | startswith("<command-name>/" + $skill + "</command-name>"))
+        )
+      )
     )
   ' "$transcript_path" > /dev/null; then
+  if [ -n "$cache_file" ]; then
+    : > "$cache_file"
+  fi
   exit 0
 fi
 

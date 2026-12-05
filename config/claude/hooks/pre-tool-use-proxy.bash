@@ -10,8 +10,8 @@
 # in settings.jsonnet and route everything through this proxy.
 #
 # DO NOT add another PreToolUse entry to settings.jsonnet. New per-tool guards
-# belong in their own ~/.claude/hooks/<name> script, invoked from the `case`
-# below. See `default-branch-edit-guard`.
+# belong in their own ~/.claude/hooks/<name> script. Guards for Bash run after
+# bash_permission so they can arbitrate with its result.
 input=$(cat)
 
 # Keep the one-time retry approval for arbitration with this tool's guards.
@@ -45,6 +45,9 @@ run_guard() {
 }
 
 tool_name=$(echo "$input" | jq -r .tool_name)
+if [ "$tool_name" = Bash ]; then
+  tool_command=$(echo "$input" | jq -r '.tool_input.command // empty')
+fi
 
 case "$tool_name" in
   Edit | Write | MultiEdit)
@@ -201,9 +204,11 @@ output=$(bash_permission)
 
 # A tq skill guard deny takes precedence over runok's permission result. The
 # final retry-approval step below still arbitrates an explicit one-time allow.
-tq_skill_guard_output=$(~/.claude/hooks/tq-skill-guard <<< "$input")
-if [ -n "$tq_skill_guard_output" ]; then
-  output=$tq_skill_guard_output
+if [[ "$tool_command" == *tq* ]]; then
+  tq_skill_guard_output=$(~/.claude/hooks/tq-skill-guard <<< "$input")
+  if [ -n "$tq_skill_guard_output" ]; then
+    output=$tq_skill_guard_output
+  fi
 fi
 
 output=$(~/.claude/hooks/bash-foreground-timeout-cap "$output" <<< "$input")
