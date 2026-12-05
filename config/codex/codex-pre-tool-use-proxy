@@ -2,7 +2,9 @@
 set -uo pipefail
 
 input=$(cat)
-tool_name=$(jq -r '.tool_name // empty' <<< "$input")
+IFS=$'\t' read -r tool_name session_id < <(
+  jq -r '[.tool_name // "", .session_id // ""] | @tsv' <<< "$input"
+)
 if [[ "$tool_name" != "Bash" ]]; then
   exit 0
 fi
@@ -28,17 +30,13 @@ if [[ -n "$runok_output" ]] && ! jq -e 'type == "object"' <<< "$runok_output" > 
 fi
 
 if [[ -n "$runok_output" ]]; then
-  if [[ -n "${CODEX_SESSION_ID:-}" ]] && jq -e '
-    (.hookSpecificOutput.permissionDecision == "allow" or
-      .hookSpecificOutput.permissionDecision == "ask") and
-    (.hookSpecificOutput.updatedInput.command | type == "string")
-  ' <<< "$runok_output" > /dev/null; then
-    command=$(jq -r '.hookSpecificOutput.updatedInput.command' <<< "$runok_output")
-    quoted_command=$(jq -nr --arg command "$command" '$command | @sh')
-    runok_output=$(jq \
-      --arg command "a agent bg auto -- $quoted_command" \
-      '.hookSpecificOutput.updatedInput.command = $command' \
-      <<< "$runok_output")
+  if [[ -n "$session_id" ]]; then
+    runok_output=$(jq '
+      if .hookSpecificOutput.permissionDecision == "allow" and
+        (.hookSpecificOutput.updatedInput.command | type == "string") then
+        .hookSpecificOutput.updatedInput.command |= ("a agent bg auto -- " + @sh)
+      else . end
+    ' <<< "$runok_output")
   fi
 
   printf '%s\n' "$runok_output"
