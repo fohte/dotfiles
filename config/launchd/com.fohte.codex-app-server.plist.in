@@ -5,6 +5,7 @@
   <key>Label</key>
   <string>com.fohte.codex-app-server</string>
 
+  <!-- launchd throttles CPU and I/O when ProcessType is unset, slowing the app server's heavy work. -->
   <key>ProcessType</key>
   <string>Interactive</string>
 
