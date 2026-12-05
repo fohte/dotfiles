@@ -1,0 +1,142 @@
+#!/bin/bash
+# Require workflow skills before TQ task and checklist create/item add commands.
+input=$(cat)
+
+deny() {
+  local reason=$1
+  jq -nc --arg reason "$reason" '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: $reason
+    }
+  }'
+}
+
+if ! command=$(jq -er '.tool_input.command | select(type == "string")' <<< "$input" 2> /dev/null); then
+  deny 'Unable to inspect this command safely. Call track-in-tq or split-into-prs before running TQ writes.'
+  exit 0
+fi
+
+if [ -z "$command" ]; then
+  exit 0
+fi
+
+task_create='(^|[^[:alnum:]_])task[[:space:]]+create([^[:alnum:]_]|$)'
+checklist_create='(^|[^[:alnum:]_])checklist[[:space:]]+create([^[:alnum:]_]|$)'
+checklist_item_add='(^|[^[:alnum:]_])checklist[[:space:]]+item[[:space:]]+add([^[:alnum:]_]|$)'
+has_tq=false
+has_task_create=false
+has_checklist_create=false
+has_checklist_item_add=false
+has_dynamic_shell=false
+[[ "$command" =~ (^|[^[:alnum:]_])tq([^[:alnum:]_]|$) ]] && has_tq=true
+[[ "$command" =~ $task_create ]] && has_task_create=true
+[[ "$command" =~ $checklist_create ]] && has_checklist_create=true
+[[ "$command" =~ $checklist_item_add ]] && has_checklist_item_add=true
+case "$command" in
+  *'$'* | *'`'* | *\\* | *'('* | *')'* | *'{'* | *'}'* | *'eval '* | *'function '* | *'declare '* | *'typeset '* | *'bash -c '* | *'sh -c '*)
+    has_dynamic_shell=true
+    ;;
+esac
+split_tq_pattern="(^|[^[:alnum:]_])t[\"']+q([^[:alnum:]_]|$)"
+if [[ "$command" =~ $split_tq_pattern ]]; then
+  has_dynamic_shell=true
+fi
+
+if { [ "$has_tq" != true ] && [ "$has_dynamic_shell" != true ]; } || {
+  [ "$has_task_create" != true ] &&
+    [ "$has_checklist_create" != true ] &&
+    [ "$has_checklist_item_add" != true ]
+}; then
+  exit 0
+fi
+
+# Help-only invocations inspect syntax and do not write TQ data.
+help_operation='(task[[:space:]]+create|checklist[[:space:]]+create|checklist[[:space:]]+item[[:space:]]+add)'
+help_pattern='^[[:space:]]*tq[^;&|[:cntrl:]]*'${help_operation}'[^;&|[:cntrl:]]*[[:space:]](-h|--help)[[:space:]]*$'
+global_help_pattern='^[[:space:]]*tq[[:space:]]+(-h|--help)[[:space:]]+'${help_operation}'[[:space:]]*$'
+if {
+  [[ "$command" =~ $help_pattern ]] ||
+    [[ "$command" =~ $global_help_pattern ]]
+} && [ "$has_dynamic_shell" != true ] &&
+  [[ "$command" != *';'* ]] && [[ "$command" != *'&'* ]] &&
+  [[ "$command" != *'|'* ]] && [[ "$command" != *'<'* ]] &&
+  [[ "$command" != *'>'* ]] && [[ "$command" != *'#'* ]] &&
+  [[ "$command" != *'"'* ]] && [[ "$command" != *"'"* ]] &&
+  [[ "$command" != *$'\n'* ]]; then
+  exit 0
+fi
+
+metadata=$(jq -r '[.session_id, .agent_id, .transcript_path] | map(if . == null or . == "" then "__EMPTY__" else . end) | @tsv' <<< "$input")
+IFS=$'\t' read -r session_id agent_id transcript_path <<< "$metadata"
+session_id=${session_id//__EMPTY__/}
+agent_id=${agent_id//__EMPTY__/}
+transcript_path=${transcript_path//__EMPTY__/}
+case "$session_id" in
+  *[!a-zA-Z0-9_-]*) session_id= ;;
+esac
+case "$agent_id" in
+  *[!a-zA-Z0-9_-]*) agent_id= ;;
+esac
+agent_transcript_path=
+if [ -n "$agent_id" ] && [[ "$transcript_path" == *.jsonl ]]; then
+  agent_transcript_path="${transcript_path%.jsonl}/subagents/agent-${agent_id}.jsonl"
+fi
+
+transcript_has_skill() {
+  local path=$1
+  local skill=$2
+  [ -n "$path" ] && [ -r "$path" ] && jq -nR -e --arg skill "$skill" '
+    first(
+      inputs
+      | fromjson?
+      | select(
+          any(.. | objects; .type? == "tool_use" and .name? == "Skill" and .input.skill? == $skill)
+          or (
+            .type? == "user"
+            and .message.role? == "user"
+            and (.message.content? | type == "string")
+            and (.message.content | test("^<command-message>/?" + $skill + "</command-message>\\r?\\n<command-name>/?" + $skill + "</command-name>(\\r?\\n|$)"))
+          )
+        )
+    )
+  ' "$path" > /dev/null 2>&1
+}
+
+skill_invoked() {
+  local skill=$1
+  local cache_file=
+  if [ -n "${AGENT_TMPDIR:-}" ] && [ -n "$session_id" ]; then
+    cache_file="$AGENT_TMPDIR/tq-skill-guard.$session_id.$agent_id.$skill"
+    if [ -f "$cache_file" ]; then
+      return 0
+    fi
+  fi
+
+  if transcript_has_skill "$transcript_path" "$skill" || transcript_has_skill "$agent_transcript_path" "$skill"; then
+    if [ -n "$cache_file" ]; then
+      : > "$cache_file"
+    fi
+    return 0
+  fi
+  return 1
+}
+
+missing_skills=()
+if [ "$has_task_create" = true ] && ! skill_invoked track-in-tq; then
+  missing_skills+=(track-in-tq)
+fi
+if { [ "$has_checklist_create" = true ] || [ "$has_checklist_item_add" = true ]; } && ! skill_invoked split-into-prs; then
+  missing_skills+=(split-into-prs)
+fi
+if [ "${#missing_skills[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+reason="Call the ${missing_skills[0]} skill before running this TQ command."
+if [ "${#missing_skills[@]}" -gt 1 ]; then
+  reason="Call the ${missing_skills[0]} and ${missing_skills[1]} skills before running this TQ command."
+fi
+
+deny "$reason"
