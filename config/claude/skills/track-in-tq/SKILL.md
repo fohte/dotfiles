@@ -31,9 +31,10 @@ description: 'Keep a piece of work tracked in tq (the user''s personal task mana
 
 ## 着手する: 作るか、使うか、作らないか
 
-`TQ_PARENT_SESSION_ID` が環境にあれば他セッションからの委任先なので、この節目ごと飛ばす。
-委任先の成果物は PR 1 本で、委任元のタスクに PR がリンクされれば記録として足りる。
-リンクは `create-pr` skill が `branch.<name>.x-tq-task-id` から委任元のタスクを引いて行う。
+`TQ_PARENT_SESSION_ID` が環境にあれば他セッションからの委任先なので、自分の作業を追跡するための task の検索・作成・link は省く。
+委任先の成果物は PR 1 本で、委任元のタスクに PR がリンクされれば記録として足りる。リンクは `create-pr` skill が `branch.<name>.x-tq-task-id` から委任元のタスクを引いて行う。
+
+委任先にも、研究手順などの一部として TQ task を作る指示がある場合は、この skill を使ってその task を作る。`TQ_PARENT_SESSION_ID` は手順上必要な task の作成を省略する理由にはならない。
 
 まず既存を探す。
 ユーザーが手で作っていることが多く、同じ作業にタスクが 2 つあるのは 0 個より悪い。

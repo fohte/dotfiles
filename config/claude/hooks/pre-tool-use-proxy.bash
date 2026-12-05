@@ -198,6 +198,14 @@ bash_permission() {
 }
 
 output=$(bash_permission)
+
+# A tq skill guard deny takes precedence over runok's permission result. The
+# final retry-approval step below still arbitrates an explicit one-time allow.
+tq_skill_guard_output=$(~/.claude/hooks/tq-skill-guard <<< "$input")
+if [ -n "$tq_skill_guard_output" ]; then
+  output=$tq_skill_guard_output
+fi
+
 output=$(~/.claude/hooks/bash-foreground-timeout-cap "$output" <<< "$input")
 
 if [ "$armyknife_allowed" = true ]; then
