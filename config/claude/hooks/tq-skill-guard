@@ -1,7 +1,22 @@
 #!/bin/bash
 # Require the skill that owns each TQ write workflow before the write runs.
 input=$(cat)
-command=$(jq -r '.tool_input.command // empty' <<< "$input")
+
+deny() {
+  local reason=$1
+  jq -nc --arg reason "$reason" '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: $reason
+    }
+  }'
+}
+
+if ! command=$(jq -er '.tool_input.command | select(type == "string")' <<< "$input" 2> /dev/null); then
+  deny 'Unable to inspect this command safely. Call track-in-tq or split-into-prs before running TQ writes.'
+  exit 0
+fi
 
 if [ -z "$command" ]; then
   exit 0
@@ -14,12 +29,22 @@ has_tq=false
 has_task_create=false
 has_checklist_create=false
 has_checklist_item_add=false
+has_dynamic_shell=false
 [[ "$command" =~ (^|[^[:alnum:]_])tq([^[:alnum:]_]|$) ]] && has_tq=true
 [[ "$command" =~ $task_create ]] && has_task_create=true
 [[ "$command" =~ $checklist_create ]] && has_checklist_create=true
 [[ "$command" =~ $checklist_item_add ]] && has_checklist_item_add=true
+case "$command" in
+  *'$'* | *'`'* | *\\* | *'('* | *')'* | *'{'* | *'}'* | *'eval '* | *'function '* | *'declare '* | *'typeset '* | *'bash -c '* | *'sh -c '*)
+    has_dynamic_shell=true
+    ;;
+esac
+split_tq_pattern="(^|[^[:alnum:]_])t[\"']+q([^[:alnum:]_]|$)"
+if [[ "$command" =~ $split_tq_pattern ]]; then
+  has_dynamic_shell=true
+fi
 
-if [ "$has_tq" != true ] || {
+if { [ "$has_tq" != true ] && [ "$has_dynamic_shell" != true ]; } || {
   [ "$has_task_create" != true ] &&
     [ "$has_checklist_create" != true ] &&
     [ "$has_checklist_item_add" != true ]
@@ -29,13 +54,17 @@ fi
 
 # Help-only invocations inspect syntax and do not write TQ data.
 help_operation='(task[[:space:]]+create|checklist[[:space:]]+create|checklist[[:space:]]+item[[:space:]]+add)'
-help_pattern='(^|[^[:alnum:]_])tq[^;&|[:cntrl:]]*'${help_operation}'[^;&|[:cntrl:]]*[[:space:]](-h|--help)[[:space:]]*$'
-global_help_pattern='(^|[^[:alnum:]_])tq[[:space:]]+(-h|--help)[[:space:]]+'${help_operation}'[[:space:]]*$'
-shell_operators='[;&|]'
+help_pattern='^[[:space:]]*tq[^;&|[:cntrl:]]*'${help_operation}'[^;&|[:cntrl:]]*[[:space:]](-h|--help)[[:space:]]*$'
+global_help_pattern='^[[:space:]]*tq[[:space:]]+(-h|--help)[[:space:]]+'${help_operation}'[[:space:]]*$'
 if {
   [[ "$command" =~ $help_pattern ]] ||
     [[ "$command" =~ $global_help_pattern ]]
-} && [[ ! "$command" =~ $shell_operators ]] && [[ "$command" != *$'\n'* ]] && [[ "$command" != *'#'* ]]; then
+} && [ "$has_dynamic_shell" != true ] &&
+  [[ "$command" != *';'* ]] && [[ "$command" != *'&'* ]] &&
+  [[ "$command" != *'|'* ]] && [[ "$command" != *'<'* ]] &&
+  [[ "$command" != *'>'* ]] && [[ "$command" != *'#'* ]] &&
+  [[ "$command" != *'"'* ]] && [[ "$command" != *"'"* ]] &&
+  [[ "$command" != *$'\n'* ]]; then
   exit 0
 fi
 
@@ -106,10 +135,4 @@ if [ "${#missing_skills[@]}" -gt 1 ]; then
   reason="Call the ${missing_skills[0]} and ${missing_skills[1]} skills before running this TQ command."
 fi
 
-jq -nc --arg reason "$reason" '{
-  hookSpecificOutput: {
-    hookEventName: "PreToolUse",
-    permissionDecision: "deny",
-    permissionDecisionReason: $reason
-  }
-}'
+deny "$reason"

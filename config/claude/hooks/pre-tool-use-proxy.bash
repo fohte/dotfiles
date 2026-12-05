@@ -44,9 +44,14 @@ run_guard() {
   printf '%s' "$guard_output" | ~/.claude/hooks/pre-tool-use-retry-approval "$armyknife_output" "$guard_status"
 }
 
-tool_name=$(echo "$input" | jq -r .tool_name)
+tool_metadata=$(jq -r '[.tool_name // "", .tool_input.command // ""] | @tsv' <<< "$input")
+IFS=$'\t' read -r tool_name tool_command <<< "$tool_metadata"
 if [ "$tool_name" = Bash ]; then
-  tool_command=$(echo "$input" | jq -r '.tool_input.command // empty')
+  case "$tool_command" in
+    *task*create* | *checklist*create* | *checklist*item*add*)
+      run_tq_skill_guard=true
+      ;;
+  esac
 fi
 
 case "$tool_name" in
@@ -204,7 +209,7 @@ output=$(bash_permission)
 
 # A tq skill guard deny takes precedence over runok's permission result. The
 # final retry-approval step below still arbitrates an explicit one-time allow.
-if [[ "$tool_command" == *tq* ]]; then
+if [ "${run_tq_skill_guard:-false}" = true ]; then
   tq_skill_guard_output=$(~/.claude/hooks/tq-skill-guard <<< "$input")
   if [ -n "$tq_skill_guard_output" ]; then
     output=$tq_skill_guard_output
