@@ -24,11 +24,9 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
     // gives up the reap for every background task, not just those servers.
     CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP: '1',
 
-    // Background Bash tasks are stopped once their `timeout` elapses, capped
-    // at max(2 h, this value). Servers like `crit` wait on human review that
-    // can take far longer, so raise the cap to the largest value Claude Code
-    // accepts (2^31 - 1 ms, a setTimeout limit). The per-task default stays
-    // 30 min; hooks/bash-bg-timeout-default fills in this cap instead.
+    // Unattended sessions limit background commands to max(2 h, this value).
+    // Keep this at the largest value Claude Code accepts (2^31 - 1 ms, a
+    // setTimeout limit). Local interactive sessions have no time limit.
     BASH_MAX_TIMEOUT_MS: '2147483647',
 
     // Claude Code's repeating "still running" check-ins have no setting of

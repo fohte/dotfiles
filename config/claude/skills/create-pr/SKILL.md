@@ -19,7 +19,7 @@ Derived value:
 
 - `english_output`: true when `repo.visibility` is `PUBLIC` **and** `repo.language` is not `ja`, otherwise false. `repo.visibility: PUBLIC` alone does not make it true.
 - `vibe_mode`: resolve with `~/.agents/skills/delegate/references/vibe-policy.md`. Before each vibe-only report or submit, repeat both checks and continue only if the initial `vibe_mode` is still permitted.
-- `body_only_update`: true when a PR for the branch already exists (`gh pr view --json url` succeeds) and Step 0 finds no commit to push. If a later step creates a commit (for example a code fix requested during the editor review), set it back to false and return to Step 0, because that diff has not been reviewed. Commits pushed earlier are deliberately not checked for approval, so a body fix after review-fix commits does not ask for approval again.
+- `body_only_update`: for a metadata-only update, identify the target PR with `gh pr list --head <branch> --state all --json url,baseRefName` and use that PR's `baseRefName`. Set this true only when the target PR matches the resolved base and the `git log` result captured before push in Step 0 is empty. A new PR, including a `--no-stack` flow, keeps this false even if a past PR exists for the branch. If a later step creates a commit (for example a code fix requested during the editor review), set it back to false and return to Step 0, because that diff has not been reviewed. Do not recalculate this value from the post-push log. Commits pushed earlier are deliberately not checked for approval, so a body fix after review-fix commits does not ask for approval again.
 
 If the task directs a commit to an existing PR branch, use the direct-commit exception below and skip the PR-drafting flow. This prevents `submit` from changing that PR's title or body.
 
@@ -118,11 +118,11 @@ create-pr skill を起動したら、**最初の応答で**適用される必須
 
 「小さい PR だから」「変更が単純だから」「明らかに問題ないから」「効率を優先したい」を理由としたスキップは禁止。これらは典型的な自己判断スキップシグナルで、検出したら必ず実行する。skill のテキストに「必須」「スキップ禁止」と書かれているステップを Claude 側の判断で省略しない。スキップしてよいのはユーザーが該当ステップを名指しで明示的に skip 指示した場合と、Conditions の表が省略を定めている場合 (`vibe_mode`、`body_only_update`、既存 PR branch への直接 commit) のみ。
 
-## 0. push と diff の crit レビュー (必須)
+## 0. push と diff の crit レビュー
 
 必須 reviewer が同じ engine で 1 回 retry した後も未評価、または結果が `invalid` / `partial` / `empty` の場合は、`push` / draft 作成 / `submit` のいずれにも進まない。
 
-未 push のコミットがあれば `commit` skill の push 手順 (`self-review` skill でのレビュー → 🔴/🟡 対応 → `git push`) に従って push する。
+まず以下の `git log` を実行し、push 前の結果を Step 0 の判定に使う。
 `vibe_mode` では `crit-approval-review` を実行しない。push と commit skill の self-review は通常どおり行う。
 `self-review` はこの skill から直接呼び出さない。呼び出しは `commit` skill 側の責務とし、二重実行を避ける。
 
@@ -134,6 +134,8 @@ git log "origin/$base_branch..HEAD" --oneline
 ```
 
 未 push のコミットがなければ push は不要。
+
+上の `git log` に未 push のコミットがあれば `commit` skill の push 手順 (`self-review` skill でのレビュー → 🔴/🟡 対応 → `git push`) に従って push する。`body_only_update` は push 前の結果で判定し、push 後に確認し直したログで値を変えない。
 
 `vibe_mode` でも `body_only_update` でもない場合は、push の要否にかかわらず `crit-approval-review` skill で base branch との diff をユーザーにレビューしてもらい、承認されるまで Step 1 に進まない。base ref は「Base branch の解決」の crit review の指定に従う。
 

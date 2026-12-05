@@ -60,7 +60,7 @@ run_codex_session() {
     else
       attempt_exit_code=$?
     fi
-    diagnostics_save_failure "$attempt_exit_code" '[{"reason_code":"resume_failed","field_path":"$"}]'
+    diagnostics_save_failure "$attempt_exit_code" '[{"reason_code":"resume_failed","field_path":"$"}]' "$reviewer_dir/stderr.log"
     diagnostic_execution_mode=fallback
     printf '%s\n' "$diagnostic_execution_mode" > "$reviewer_dir/execution-mode"
     echo "Warning: reviewer resume failed; starting a fresh session." >&2
@@ -80,7 +80,7 @@ run_claude_session() {
     else
       attempt_exit_code=$?
     fi
-    diagnostics_save_failure "$attempt_exit_code" '[{"reason_code":"resume_failed","field_path":"$"}]'
+    diagnostics_save_failure "$attempt_exit_code" '[{"reason_code":"resume_failed","field_path":"$"}]' "$reviewer_dir/stderr.log"
     diagnostic_execution_mode=fallback
     printf '%s\n' "$diagnostic_execution_mode" > "$reviewer_dir/execution-mode"
     echo "Warning: reviewer resume failed; starting a fresh session." >&2

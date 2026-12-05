@@ -1,0 +1,27 @@
+#!/bin/bash
+# Cap explicit foreground Bash timeouts at 10 min. Background calls are left
+# unchanged because local interactive sessions have no time limit for them.
+#
+# Usage: bash-foreground-timeout-cap <upstream-hook-output> < <hook-input>
+# Rewrites the upstream PreToolUse output (empty when it made no decision)
+# instead of emitting its own, because only one `updatedInput` survives.
+input=$(cat)
+upstream=$1
+
+jq -c --arg upstream "$upstream" --argjson foregroundTimeoutCap 600000 '
+  ($upstream | if . == "" then {} else fromjson end) as $out
+  # Merge rather than replace: an upstream updatedInput may carry only the
+  # fields it rewrote (e.g. `command`).
+  | (.tool_input + ($out.hookSpecificOutput.updatedInput // {})) as $tool_input
+  | if $tool_input.run_in_background != true
+      and ($tool_input.timeout | type == "number")
+      and $tool_input.timeout > $foregroundTimeoutCap then
+      $out
+      | .hookSpecificOutput.hookEventName = "PreToolUse"
+      | .hookSpecificOutput.updatedInput = ($tool_input + {timeout: $foregroundTimeoutCap})
+    elif $upstream == "" then
+      empty
+    else
+      $out
+    end
+' <<< "$input"

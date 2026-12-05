@@ -100,6 +100,17 @@ case "$tool_name" in
     exit $?
     ;;
   AskUserQuestion)
+    if [ "$armyknife_status" -eq 0 ] && jq -es '
+      length == 1
+      and (.[0] | type == "object")
+      and (.[0].hookSpecificOutput | type == "object")
+      and .[0].hookSpecificOutput.hookEventName == "PreToolUse"
+      and .[0].hookSpecificOutput.permissionDecision == "deny"
+      and (.[0].hookSpecificOutput.permissionDecisionReason | type == "string" and length > 0)
+    ' <<< "$armyknife_output" > /dev/null 2>&1; then
+      printf '%s\n' "$armyknife_output"
+      exit 0
+    fi
     run_guard ~/.claude/hooks/ask-user-question-guard
     exit $?
     ;;
@@ -128,7 +139,7 @@ if [ "$tool_name" != "Bash" ]; then
 fi
 
 # Runs in a command substitution below, so each `exit` only ends the branch and
-# its output still flows to bash-bg-timeout-default.
+# its output still flows to bash-foreground-timeout-cap.
 bash_permission() {
   # runok hook emits a hookSpecificOutput JSON with permissionDecision
   # (allow|ask|deny) for a matched rule, and may also include updatedInput
@@ -187,7 +198,7 @@ bash_permission() {
 }
 
 output=$(bash_permission)
-output=$(~/.claude/hooks/bash-bg-timeout-default "$output" <<< "$input")
+output=$(~/.claude/hooks/bash-foreground-timeout-cap "$output" <<< "$input")
 
 if [ "$armyknife_allowed" = true ]; then
   output=$(printf '%s' "$output" | ~/.claude/hooks/pre-tool-use-retry-approval "$armyknife_output" 0)
