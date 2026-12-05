@@ -2,7 +2,8 @@
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-tmp_dir=$(mktemp -d "$AGENT_TMPDIR/tq-skill-guard-test.XXXXXX")
+tmp_root=${AGENT_TMPDIR:-${TMPDIR:-/tmp}}
+tmp_dir=$(mktemp -d "$tmp_root/tq-skill-guard-test.XXXXXX")
 trap 'rm -r "$tmp_dir"' EXIT
 guard="$script_dir/tq-skill-guard"
 transcript="$tmp_dir/transcript.jsonl"
@@ -131,6 +132,17 @@ assert_allowed 'tq task create --title sample && tq checklist item add abc sampl
 
 cat > "$transcript" << 'EOF'
 {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"track-in-tq"}}]}}
+{"type":"assistant","message":{"content":
+EOF
+assert_allowed 'tq task create --title sample'
+
+cat > "$transcript" << 'EOF'
+{"type":"assistant","message":{"content":
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"track-in-tq"}}]}}
+EOF
+assert_allowed 'tq task create --title sample'
+
+cat > "$transcript" << 'EOF'
 {"type":"assistant","message":{"content":
 EOF
 assert_denied 'tq task create --title sample' track-in-tq

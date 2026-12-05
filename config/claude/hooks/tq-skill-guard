@@ -87,17 +87,21 @@ fi
 transcript_has_skill() {
   local path=$1
   local skill=$2
-  [ -n "$path" ] && [ -r "$path" ] && jq -e --arg skill "$skill" '
-    select(
-      any(.. | objects; .type? == "tool_use" and .name? == "Skill" and .input.skill? == $skill)
-      or (
-        .type? == "user"
-        and .message.role? == "user"
-        and (.message.content? | type == "string")
-        and (.message.content | test("^<command-message>/?" + $skill + "</command-message>\\r?\\n<command-name>/?" + $skill + "</command-name>(\\r?\\n|$)"))
-      )
-    )
-  ' "$path" > /dev/null 2>&1
+  [ -n "$path" ] && [ -r "$path" ] && (
+    set -o pipefail
+    jq -R 'fromjson?' "$path" 2> /dev/null |
+      jq -s -e --arg skill "$skill" '
+        any(.[];
+          any(.. | objects; .type? == "tool_use" and .name? == "Skill" and .input.skill? == $skill)
+          or (
+            .type? == "user"
+            and .message.role? == "user"
+            and (.message.content? | type == "string")
+            and (.message.content | test("^<command-message>/?" + $skill + "</command-message>\\r?\\n<command-name>/?" + $skill + "</command-name>(\\r?\\n|$)"))
+          )
+        )
+      ' > /dev/null 2>&1
+  )
 }
 
 skill_invoked() {
