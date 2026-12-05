@@ -235,7 +235,7 @@ diagnostics_validation_errors() {
 
 # Failure records are optional metadata and must not determine review completion.
 diagnostics_save_failure() {
-  local exit_code="$1" violations="$2" diagnostic_file
+  local exit_code="$1" violations="$2" backend_stderr_file="${3:-}" diagnostic_file backend_stderr_tail_file=
   if [[ -z "$diagnostics_run_dir" || ! -d "$diagnostics_run_dir" || -L "$diagnostics_run_dir" ]]; then
     echo "Warning: unable to save self-review failure diagnostic." >&2
     return 0
@@ -248,18 +248,32 @@ diagnostics_save_failure() {
     echo "Warning: unable to save self-review failure diagnostic." >&2
     return 0
   }
-  if ! jq -cn \
-    --arg run_id "$diagnostics_run_id" \
-    --arg reviewer "$diagnostic_reviewer" \
-    --argjson exit_code "$exit_code" \
-    --arg scope "$diagnostic_scope" \
-    --arg execution_mode "$diagnostic_execution_mode" \
-    --arg engine "$diagnostic_engine" \
-    --arg model "$diagnostic_model" \
-    --arg reasoning_effort "$diagnostic_reasoning_effort" \
-    --arg patch_sha256 "$diagnostic_patch_sha256" \
-    --arg prompt_sha256 "$diagnostic_prompt_sha256" \
-    --argjson violations "$violations" \
+  if [[ "$exit_code" -ne 0 && -n "$backend_stderr_file" && -f "$backend_stderr_file" && -s "$backend_stderr_file" ]]; then
+    backend_stderr_tail_file=$(mktemp "$diagnostics_run_dir/self-review-stderr.XXXXXX") || backend_stderr_tail_file=
+    if [[ -n "$backend_stderr_tail_file" ]] && ! tail -c 8192 "$backend_stderr_file" > "$backend_stderr_tail_file"; then
+      rm "$backend_stderr_tail_file" 2> /dev/null || true
+      backend_stderr_tail_file=
+    fi
+  fi
+  local jq_args=(
+    --arg run_id "$diagnostics_run_id"
+    --arg reviewer "$diagnostic_reviewer"
+    --argjson exit_code "$exit_code"
+    --arg scope "$diagnostic_scope"
+    --arg execution_mode "$diagnostic_execution_mode"
+    --arg engine "$diagnostic_engine"
+    --arg model "$diagnostic_model"
+    --arg reasoning_effort "$diagnostic_reasoning_effort"
+    --arg patch_sha256 "$diagnostic_patch_sha256"
+    --arg prompt_sha256 "$diagnostic_prompt_sha256"
+    --argjson violations "$violations"
+  )
+  if [[ -n "$backend_stderr_tail_file" ]]; then
+    jq_args+=(--rawfile backend_stderr_tail "$backend_stderr_tail_file")
+  else
+    jq_args+=(--arg backend_stderr_tail "")
+  fi
+  if ! jq -cn "${jq_args[@]}" \
     '{
       run_id: $run_id,
       reviewer: $reviewer,
@@ -272,11 +286,13 @@ diagnostics_save_failure() {
       patch_sha256: $patch_sha256,
       prompt_sha256: $prompt_sha256,
       violations: $violations
-    }' > "$diagnostic_file" 2> /dev/null; then
+    } + (if $backend_stderr_tail == "" then {} else {backend_stderr_tail: $backend_stderr_tail} end)' > "$diagnostic_file" 2> /dev/null; then
+    [[ -z "$backend_stderr_tail_file" ]] || rm "$backend_stderr_tail_file" 2> /dev/null || true
     rm "$diagnostic_file" 2> /dev/null || true
     echo "Warning: unable to save self-review failure diagnostic." >&2
     return 0
   fi
+  [[ -z "$backend_stderr_tail_file" ]] || rm "$backend_stderr_tail_file" 2> /dev/null || true
   chmod 600 "$diagnostic_file" || {
     rm "$diagnostic_file" || true
     echo "Warning: unable to secure self-review failure diagnostic." >&2
