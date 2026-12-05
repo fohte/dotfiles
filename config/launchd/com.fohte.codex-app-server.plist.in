@@ -5,6 +5,9 @@
   <key>Label</key>
   <string>com.fohte.codex-app-server</string>
 
+  <key>ProcessType</key>
+  <string>Interactive</string>
+
   <key>ProgramArguments</key>
   <array>
     <string>__LAUNCHD_DIR__/run-with-log</string>
