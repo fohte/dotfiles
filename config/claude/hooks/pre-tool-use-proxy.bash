@@ -100,6 +100,17 @@ case "$tool_name" in
     exit $?
     ;;
   AskUserQuestion)
+    if [ "$armyknife_status" -eq 0 ] && jq -es '
+      length == 1
+      and (.[0] | type == "object")
+      and (.[0].hookSpecificOutput | type == "object")
+      and .[0].hookSpecificOutput.hookEventName == "PreToolUse"
+      and .[0].hookSpecificOutput.permissionDecision == "deny"
+      and (.[0].hookSpecificOutput.permissionDecisionReason | type == "string" and length > 0)
+    ' <<< "$armyknife_output" > /dev/null 2>&1; then
+      printf '%s\n' "$armyknife_output"
+      exit 0
+    fi
     run_guard ~/.claude/hooks/ask-user-question-guard
     exit $?
     ;;
