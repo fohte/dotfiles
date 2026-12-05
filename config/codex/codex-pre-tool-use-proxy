@@ -31,14 +31,22 @@ fi
 
 if [[ -n "$runok_output" ]]; then
   if [[ -n "$session_id" ]]; then
+    # Keep Codex's `runok exec --ask` prefix visible so its approval prompt still applies.
     runok_output=$(jq --arg session_id "$session_id" '
+      def background_wrapper($command; $session_id):
+        "ARMYKNIFE_SESSION_ID=" + ($session_id | @sh) +
+        " CODEX_SESSION_ID=" + ($session_id | @sh) +
+        " a agent bg auto -- " + ($command | @sh);
+
       if .hookSpecificOutput.permissionDecision == "allow" and
         (.hookSpecificOutput.updatedInput.command | type == "string") then
-        .hookSpecificOutput.updatedInput.command |= (
-          "ARMYKNIFE_SESSION_ID=" + ($session_id | @sh) +
-          " CODEX_SESSION_ID=" + ($session_id | @sh) +
-          " a agent bg auto -- " + @sh
-        )
+        .hookSpecificOutput.updatedInput.command as $command
+        | .hookSpecificOutput.updatedInput.command = (
+            if ($command | startswith("runok exec --ask")) then
+              "runok exec --ask -- " + (background_wrapper($command; $session_id) | @sh)
+            else background_wrapper($command; $session_id)
+            end
+          )
       else . end
     ' <<< "$runok_output")
   fi
