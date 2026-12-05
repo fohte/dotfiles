@@ -28,5 +28,18 @@ if [[ -n "$runok_output" ]] && ! jq -e 'type == "object"' <<< "$runok_output" > 
 fi
 
 if [[ -n "$runok_output" ]]; then
+  if [[ -n "${CODEX_SESSION_ID:-}" ]] && jq -e '
+    (.hookSpecificOutput.permissionDecision == "allow" or
+      .hookSpecificOutput.permissionDecision == "ask") and
+    (.hookSpecificOutput.updatedInput.command | type == "string")
+  ' <<< "$runok_output" > /dev/null; then
+    command=$(jq -r '.hookSpecificOutput.updatedInput.command' <<< "$runok_output")
+    quoted_command=$(jq -nr --arg command "$command" '$command | @sh')
+    runok_output=$(jq \
+      --arg command "a agent bg auto -- $quoted_command" \
+      '.hookSpecificOutput.updatedInput.command = $command' \
+      <<< "$runok_output")
+  fi
+
   printf '%s\n' "$runok_output"
 fi
