@@ -63,12 +63,13 @@ rules:
   # the hook process, so this is enforced at exec time.
   # Inline tests cannot set env: verify with `CODEX_SESSION_ID=x runok check`
   # that `crit` and `crit-approval` are denied directly and their `a agent bg
-  # run --` forms are allowed, and run `runok test` without CODEX_SESSION_ID
-  # or the review-form allow tests above fail.
+  # `run --` and `auto --` forms are allowed, and run `runok test` without
+  # CODEX_SESSION_ID or the review-form allow tests above fail.
   - deny: 'crit|crit-approval *'
     when: >-
       'CODEX_SESSION_ID' in env
       && !shell.wrappers.exists(w, w == 'a cc|agent bg run -- <cmd>')
+      && !shell.wrappers.exists(w, w == 'a cc|agent bg auto -- <cmd>')
       && !has(flags.help) && !has(flags.h) && !has(flags.version) && !has(flags.v)
       && (size(args) == 0 || !(args[0] in [
       'comment', 'comments', 'share', 'fetch', 'unpublish', 'install',
@@ -76,10 +77,10 @@ rules:
       'auth', 'story', 'plan-hook']))
     message: >-
       Do not run blocking crit review commands directly. Run
-      `a agent bg run -- <this crit command>` and end your turn without
+      `a agent bg auto -- <this crit command>` and end your turn without
       polling; you will be resumed with a <background-task-complete> message
       when the review is finished, however long it takes.
-    fix_suggestion: 'a agent bg run -- crit ...'
+    fix_suggestion: 'a agent bg auto -- crit ...'
 
     tests:
       - allow: 'a agent bg run -- crit'
