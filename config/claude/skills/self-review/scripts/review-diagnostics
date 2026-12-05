@@ -251,16 +251,19 @@ diagnostics_save_failure() {
   if [[ "$exit_code" -ne 0 && -n "$backend_stderr_file" && -f "$backend_stderr_file" && -s "$backend_stderr_file" ]]; then
     backend_stderr_tail_json=$(tail -c 8192 "$backend_stderr_file" |
       sed -E \
-        -e 's#(https?://)[^/@[:space:]]+@#\1[REDACTED]@#g' \
-        -e 's#(https?://[^?[:space:]]+)\?[^[:space:]]+#\1?[REDACTED]#g' \
-        -e 's/([Bb]earer[[:space:]]+)[A-Za-z0-9._~+/-]+/\1[REDACTED]/g' \
-        -e 's/([Bb]asic[[:space:]]+)[A-Za-z0-9+/=]+/\1[REDACTED]/g' \
+        -e 's#(https?://)[^:/@[:space:]]+:[^/@[:space:]]+@#\1[REDACTED]@#g' \
+        -e 's#([?&][Aa][Cc][Cc][Ee][Ss][Ss]_[Tt][Oo][Kk][Ee][Nn]=)[^&#[:space:]]+#\1[REDACTED]#g' \
+        -e 's#([?&][Tt][Oo][Kk][Ee][Nn]=)[^&#[:space:]]+#\1[REDACTED]#g' \
+        -e 's#([?&][Aa][Pp][Ii]_[Kk][Ee][Yy]=)[^&#[:space:]]+#\1[REDACTED]#g' \
+        -e 's#([?&][Cc][Ll][Ii][Ee][Nn][Tt]_[Ss][Ee][Cc][Rr][Ee][Tt]=)[^&#[:space:]]+#\1[REDACTED]#g' \
+        -e 's/([Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*[Bb][Ee][Aa][Rr][Ee][Rr][[:space:]]+)[A-Za-z0-9._~+/-]+/\1[REDACTED]/g' \
+        -e 's/([Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*[Bb][Aa][Ss][Ii][Cc][[:space:]]+)[A-Za-z0-9+/=]+/\1[REDACTED]/g' \
         -e 's/(sk-ant-)[A-Za-z0-9_-]+/\1[REDACTED]/g' \
         -e 's/(sk-)[A-Za-z0-9_-]{20,}/\1[REDACTED]/g' \
         -e 's/(gh[pousr]_)[A-Za-z0-9_]{20,}/\1[REDACTED]/g' \
         -e 's/(github_pat_)[A-Za-z0-9_]{20,}/\1[REDACTED]/g' \
-        -e 's/([Xx]-[Aa][Pp][Ii]-[Kk]ey:[[:space:]]*)[^[:space:]]+/\1[REDACTED]/g' \
-        -e 's/(([A-Za-z0-9_]*(TOKEN|[Tt]oken|SECRET|[Ss]ecret|KEY|[Kk]ey|PASSWORD|[Pp]assword|CREDENTIAL|[Cc]redential)[A-Za-z0-9_]*[=:])[[:graph:]]+)/\2[REDACTED]/g' |
+        -e 's/([Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]:[[:space:]]*)[^[:space:]]+/\1[REDACTED]/g' \
+        -e 's/^([[:space:]]*[A-Z][A-Z0-9_]*_(TOKEN|SECRET|KEY|PASSWORD|CREDENTIAL)[A-Z0-9_]*[=:])[[:graph:]]+/\1[REDACTED]/' |
       jq -Rs .) || backend_stderr_tail_json=
   fi
   local jq_args=(
