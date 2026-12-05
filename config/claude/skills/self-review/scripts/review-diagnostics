@@ -251,7 +251,7 @@ diagnostics_save_failure() {
   if [[ "$exit_code" -ne 0 && -n "$backend_stderr_file" && -f "$backend_stderr_file" && -s "$backend_stderr_file" ]]; then
     backend_stderr_tail_json=$(tail -c 8192 "$backend_stderr_file" |
       sed -E \
-        -e 's#(https?://)[^:/@[:space:]]+:[^/@[:space:]]+@#\1[REDACTED]@#g' \
+        -e 's#(https?://)[^/@[:space:]]+@#\1[REDACTED]@#g' \
         -e 's#([?&][Aa][Cc][Cc][Ee][Ss][Ss]_[Tt][Oo][Kk][Ee][Nn]=)[^&#[:space:]]+#\1[REDACTED]#g' \
         -e 's#([?&][Tt][Oo][Kk][Ee][Nn]=)[^&#[:space:]]+#\1[REDACTED]#g' \
         -e 's#([?&][Aa][Pp][Ii]_[Kk][Ee][Yy]=)[^&#[:space:]]+#\1[REDACTED]#g' \
@@ -262,7 +262,7 @@ diagnostics_save_failure() {
         -e 's/(sk-)[A-Za-z0-9_-]{20,}/\1[REDACTED]/g' \
         -e 's/(gh[pousr]_)[A-Za-z0-9_]{20,}/\1[REDACTED]/g' \
         -e 's/(github_pat_)[A-Za-z0-9_]{20,}/\1[REDACTED]/g' \
-        -e 's/([Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]:[[:space:]]*)[^[:space:]]+/\1[REDACTED]/g' \
+        -e 's/([Xx]-[Aa][Pp][Ii]-[Kk]ey:[[:space:]]*)[^[:space:]]+/\1[REDACTED]/g' \
         -e 's/^([[:space:]]*[A-Z][A-Z0-9_]*_(TOKEN|SECRET|KEY|PASSWORD|CREDENTIAL)[A-Z0-9_]*[=:])[[:graph:]]+/\1[REDACTED]/' |
       jq -Rs .) || backend_stderr_tail_json=
   fi

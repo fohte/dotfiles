@@ -29,10 +29,11 @@ runner は余分な field、余分または重複した evaluation ID、大小�
 
 `not-applicable` は対象を確認し、その観点が差分の構造上無関係と判断した場合に限ります。評価に必要な入力や参照がない、または制約により確認できない場合を N/A にしないでください。
 
-reviewer 実行や結果検査に失敗した場合、既知の認証情報を伏せた backend stderr の末尾を含む診断 JSON の保存を試みます。診断用 directory の準備、hash 算出、保存に失敗した場合も reviewer の実行と有効な結果は継続します。
+reviewer 実行や結果検査に失敗した場合、既知の認証情報形式を伏せた backend stderr の末尾を含む診断 JSON の保存を試みます。診断用 directory の準備、hash 算出、保存に失敗した場合も reviewer の実行と有効な結果は継続します。
 
 - 記録項目: `run_id`、reviewer、終了コード、scope、execution mode、実効 engine / model / effort、取得できた patch と prompt の SHA-256、固定 `reason_code` と `field_path`、失敗 backend の stderr の末尾 8192 byte (既知の認証情報は伏せる)
-- 保存しない項目: prompt、diff、index、result、stdout、stderr 全体、認証情報、manifest 本文
+- 保存しない項目: prompt、diff、index、result、stdout、stderr 全体、検出した認証情報の値、manifest 本文
+- 認識できない形式の機密情報が stderr に含まれる場合、その値が診断 JSON に残る可能性があります
 - 保存先: `XDG_CACHE_HOME` が未設定なら `$HOME/.cache/self-review/diagnostics`
 - 権限と保持期間: directory は 0700、file は 0600。次回起動時に 7 日を超えた自分の記録だけを削除
 - 手動削除: `~/.agents/skills/self-review/scripts/review-diagnostics clear`
