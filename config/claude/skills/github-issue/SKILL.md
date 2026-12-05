@@ -104,7 +104,7 @@ a gh issue-agent review <file-path>
 
 Opens a file in an editor (via tmux) for user review. The user must set `submit: true` in the frontmatter to approve. For files without YAML frontmatter (e.g., comment files with HTML comment metadata), a temporary `submit: false` frontmatter is prepended and stripped after review.
 
-Before every `review` run, rewrite Japanese text in the file with `/yomiyasu` (Codex: `$yomiyasu`), passing `<file-path>` as its input. yomiyasu saves its final draft under `$AGENT_TMPDIR` and leaves the input untouched, so apply the draft back to `<file-path>` with Edit, keeping the frontmatter and metadata comments. When re-running after exit code 1, rewrite only the text you added or changed and keep the user's wording as is.
+Before every `review` run, rewrite Japanese text in the file with `/yomiyasu` (Codex: `$yomiyasu`), passing `<file-path>` as its input. The file lives outside git, so pass `--words ~/ghq/github.com/fohte/dotfiles/config/claude/yomiyasu-words` to yomiyasu's `run` and `lint` commands. yomiyasu saves its final draft under `$AGENT_TMPDIR` and leaves the input untouched, so apply the draft back to `<file-path>` with Edit, keeping the frontmatter and metadata comments. When re-running after exit code 1, rewrite only the text you added or changed and keep the user's wording as is.
 
 Run this in the background:
 
@@ -224,7 +224,7 @@ An empty result means the link was not created, even if `push` reported success.
 These rules MUST NEVER be violated, regardless of context or convenience.
 
 1. NEVER call `a gh issue-agent push` without first running `a gh issue-agent review` on every changed file and having the user approve each one (by setting `submit: true` in the frontmatter). The `push` command verifies `.approve` files exist for all changed files and will reject the push if any file is unapproved. No exceptions - not even when "continuing from a previous session", "the content was already reviewed", or "the changes are minor". If `a gh issue-agent review` was not run in the current conversation turn, the content has NOT been reviewed.
-2. NEVER put flow information (investigation results, root cause analysis, data tables, timeline of events, action items, options/choices) in the issue body. The issue body is for static, structural content only: WHY (motivation, severity, risk) and WHAT (strategic intent, completion criteria). All flow information goes in comments.
+2. NEVER put flow information (investigation results, root cause analysis, data tables, timeline of events, action items, options/choices) in the issue body. The issue body is for static content that does not change as work progresses (why the issue exists, what will be done, severity, risk). All flow information goes in comments. The body's headings and structure follow the repository's issue template, or the format of existing issues if there is no template; do not impose a fixed structure of your own.
 3. NEVER push issue body changes and new comments in the same `push` command. Each must be reviewed (`a gh issue-agent review` with `submit: true`) and pushed separately. Edit the issue body first, get approval, push it, then create the comment, get approval, push it.
 4. NEVER paraphrase, summarize, or edit external text provided by the user (e.g., support correspondence, Slack messages, email threads). Copy-paste the original text exactly as-is. The only acceptable changes are formatting adjustments for Markdown rendering (e.g., adding `>` for quotes). If the user provides text to include in a comment, use it verbatim.
 5. NEVER duplicate content that already exists in the issue's other comments. Before writing a new comment, read all existing comments and exclude any information already present. For example, if a support inquiry was already posted in an earlier comment, only include subsequent replies in the new comment.
@@ -238,13 +238,13 @@ Before writing anything, classify each piece of information:
 
 | Content type      | Where it belongs | Examples                                                                                                      |
 | ----------------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| Static/structural | Issue body       | Why this issue exists, what the goal is, completion criteria, severity/urgency                                |
+| Static/structural | Issue body       | Why this issue exists, what the goal is, severity/urgency                                                     |
 | Flow/temporal     | Comment          | Investigation results, root cause findings, data analysis, proposed options, progress updates, decisions made |
 
 The test: "Will this content change as work progresses?" If yes → comment. If no → issue body.
 
 - Bad: Issue body contains `## 原因` or `## 調査結果` or `## 対応方針の選択肢`
-- Good: Issue body contains only WHY + WHAT. Investigation results posted as a separate comment
+- Good: Issue body contains only static content (why / what / severity), laid out per the repository's template or existing issues. Investigation results posted as a separate comment
 
 ## Workflow: First Analyze, Then Act
 

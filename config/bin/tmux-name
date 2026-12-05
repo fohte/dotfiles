@@ -97,7 +97,7 @@ cmd_info() {
     local dir="$1"
     if [ -f "${dir}/.git" ]; then
       # Check if .git is a file (worktree) rather than a directory
-      if head -1 "${dir}/.git" 2> /dev/null | grep -q "^gitdir:"; then
+      if grep -q "^gitdir:" < <(head -1 "${dir}/.git" 2> /dev/null); then
         return 0
       fi
     fi

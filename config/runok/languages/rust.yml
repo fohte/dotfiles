@@ -1,6 +1,29 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/fohte/runok/main/schema/runok.schema.json
 
+definitions:
+  paths:
+    armyknife:
+      - '~/ghq/github.com/fohte/armyknife'
+
 rules:
+  # Armyknife worktrees have separate target directories, so local checks
+  # rebuild the full crate instead of reusing artifacts from the main checkout.
+  # Inline runok tests cannot override cwd, so they cannot exercise these denials.
+  - deny: 'cargo [+*] check *'
+    when: "paths['armyknife'].exists(p, env.PWD == p || env.PWD.startsWith(p + '/'))"
+    message: 'Blocked: run `cargo check` in CI for armyknife instead of compiling it locally.'
+    tests:
+      - allow: 'cargo check'
+      - allow: 'cargo check --all-targets'
+      - pass: 'cargo +stable check --all-targets'
+  - deny: 'cargo [+*] clippy *'
+    when: "paths['armyknife'].exists(p, env.PWD == p || env.PWD.startsWith(p + '/'))"
+    message: 'Blocked: run `cargo clippy` in CI for armyknife instead of compiling it locally.'
+    tests:
+      - allow: 'cargo clippy'
+      - allow: 'cargo clippy --all-targets'
+      - pass: 'cargo +stable clippy --all-targets'
+
   - allow: 'cargo build *'
     tests:
       - allow: 'cargo build --release'

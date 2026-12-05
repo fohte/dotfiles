@@ -28,6 +28,8 @@ git_common_dir="$(cd -P "$git_common_dir" && pwd)" || exit 0
 state_dir="$git_common_dir/armyknife/post-worktree-delete"
 state_file="$state_dir/notified.json"
 state_lock="$state_dir/notified.lock"
+peer_worktrees=""
+peer_worktrees_resolved=false
 mkdir -p "$state_dir" || exit 0
 
 resolve_base_ref() {
@@ -121,14 +123,12 @@ check_worktree_conflicts() {
   local peers_json="$6"
   local state_file="$7"
   local state_lock="$8"
+  local repo_worktrees="$9"
   local branch_oid
   local merge_status
   local worktree_real_path
   local conflict_key
-  local peers_tsv
   local session_id
-  local session_cwd
-  local session_worktree_root
   local session_real_worktree_root
   local notification_id
   local claim_result
@@ -151,12 +151,13 @@ check_worktree_conflicts() {
   fi
 
   conflict_key="$base_ref:$base_oid:$branch_name:$branch_oid"
-  peers_tsv="$(jq -r '.[] | select(.status != "ended") | select((.session_id | type) == "string") | select((.cwd | type) == "string") | [.session_id, .cwd] | @tsv' <<< "$peers_json")" || return 0
+  if [[ "$peer_worktrees_resolved" != true ]]; then
+    resolve_peer_worktrees "$peers_json" "$repo_worktrees" || return 0
+    peer_worktrees_resolved=true
+  fi
 
-  while IFS=$'\t' read -r session_id session_cwd; do
-    [[ -n "$session_id" && -n "$session_cwd" ]] || continue
-    session_worktree_root="$(git -C "$session_cwd" rev-parse --show-toplevel)" || continue
-    session_real_worktree_root="$(cd -P "$session_worktree_root" && pwd)" || continue
+  while IFS=$'\t' read -r session_id session_real_worktree_root; do
+    [[ -n "$session_id" && -n "$session_real_worktree_root" ]] || continue
     [[ "$session_real_worktree_root" == "$worktree_real_path" ]] || continue
 
     notification_id="$(printf '%s\0%s' "$session_id" "$worktree_real_path" | git -C "$repo_root" hash-object --stdin)" || continue
@@ -182,6 +183,57 @@ The branch conflicts with the base. Run the sync-base-branch skill to resolve th
       with_mkdir_lock "$state_lock" rollback_notification \
         "$state_file" "$notification_id" "$conflict_key" "$previous_key" > /dev/null 2>&1 || true
     fi
+  done <<< "$peer_worktrees"
+}
+
+peer_cwd_belongs_to_repo() {
+  local session_cwd="$1"
+  local repo_worktrees="$2"
+  local worktree_path
+  local session_path
+
+  while IFS= read -r worktree_path; do
+    [[ -n "$worktree_path" ]] || continue
+    case "$session_cwd" in
+      "$worktree_path" | "$worktree_path"/*) return 0 ;;
+    esac
+  done <<< "$repo_worktrees"
+
+  session_path="$session_cwd"
+  while [[ -n "$session_path" ]]; do
+    while IFS= read -r worktree_path; do
+      [[ -n "$worktree_path" ]] || continue
+      if [[ "$session_path" -ef "$worktree_path" ]]; then
+        return 0
+      fi
+    done <<< "$repo_worktrees"
+
+    [[ "$session_path" == / ]] && break
+    session_path="${session_path%/*}"
+    [[ -n "$session_path" ]] || session_path=/
+  done
+
+  return 1
+}
+
+resolve_peer_worktrees() {
+  local peers_json="$1"
+  local repo_worktrees="$2"
+  local peers_tsv
+  local session_id
+  local session_cwd
+  local session_worktree_root
+  local session_real_worktree_root
+
+  peers_tsv="$(jq -r '.[] | select(.status != "ended") | select((.session_id | type) == "string") | select((.cwd | type) == "string") | [.session_id, .cwd] | @tsv' <<< "$peers_json")" || return 1
+
+  while IFS=$'\t' read -r session_id session_cwd; do
+    [[ -n "$session_id" && -n "$session_cwd" ]] || continue
+    peer_cwd_belongs_to_repo "$session_cwd" "$repo_worktrees" || continue
+
+    session_worktree_root="$(git -C "$session_cwd" rev-parse --show-toplevel)" || continue
+    session_real_worktree_root="$(cd -P "$session_worktree_root" && pwd)" || continue
+    peer_worktrees+="$session_id"$'\t'"$session_real_worktree_root"$'\n'
   done <<< "$peers_tsv"
 }
 
@@ -191,6 +243,7 @@ notify_conflicts_in_remaining_worktrees() {
   local base_oid
   local peers_json
   local worktrees
+  local repo_worktree_paths=""
   local line
   local worktree_path=""
   local branch_name=""
@@ -205,6 +258,12 @@ notify_conflicts_in_remaining_worktrees() {
 
   while IFS= read -r line; do
     case "$line" in
+      'worktree '*) repo_worktree_paths+="${line#worktree }"$'\n' ;;
+    esac
+  done <<< "$worktrees"
+
+  while IFS= read -r line; do
+    case "$line" in
       'worktree '*)
         worktree_path="${line#worktree }"
         branch_name=""
@@ -216,7 +275,7 @@ notify_conflicts_in_remaining_worktrees() {
         if [[ -n "$worktree_path" ]]; then
           check_worktree_conflicts \
             "$repo_root" "$base_ref" "$base_oid" "$worktree_path" "$branch_name" \
-            "$peers_json" "$state_file" "$state_lock"
+            "$peers_json" "$state_file" "$state_lock" "$repo_worktree_paths"
           worktree_path=""
           branch_name=""
         fi

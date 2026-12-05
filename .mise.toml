@@ -35,6 +35,7 @@ depends = [
   "refresh:runok",
   "refresh:tq-cli",
   "refresh:tq-desktop",
+  "refresh:agent-watch-desktop",
   "refresh:tq-extension",
   "refresh:mise-self-update",
   "refresh:mise-install",
@@ -156,6 +157,11 @@ description = "Build and install the tq desktop app"
 wait_for = ["refresh:tq-cli"]
 run = "./config/bin/refresh-tq-desktop"
 
+[tasks."refresh:agent-watch-desktop"]
+description = "Build and install the Agent Watch desktop app"
+wait_for = ["refresh:tq-desktop"]
+run = "./config/bin/refresh-agent-watch-desktop"
+
 [tasks."refresh:tq-extension"]
 description = "Build the tq browser extension and reload it in Arc"
 # Builds from the working tree refresh:tq-cli pulls.
@@ -208,10 +214,10 @@ run = "brew upgrade"
 # lefthook hooks
 actionlint = "1.7.12"
 "github:betterleaks/betterleaks" = "1.10.1"
-node = "26.3.0"
+node = "26.13.1"
 pinact = "5.0.2"
 "github:fohte/basefmt" = "0.1.0"
-"npm:@commitlint/cli" = "21.2.3"
+"npm:@commitlint/cli" = "21.2.4"
 "npm:prettier" = "3.10.1"
 "aqua:koalaman/shellcheck" = "0.11.0"
 "aqua:mvdan/sh" = "3.14.1"

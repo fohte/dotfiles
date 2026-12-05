@@ -16,7 +16,7 @@ reviewer の選択順、agent、trigger、reference は `reviewers.yaml` を唯�
 commit range のレビューでは、現在の branch に記録された review 済み HEAD が対象 HEAD の祖先なら、その HEAD までの commit を caller range 内から除外する。caller range より前へ範囲を広げない。merge commit は再 merge 結果との差分だけを含めるため、取り込んだ側の変更は除外され、conflict resolution はレビューされる。全 reviewer の成功後に HEAD と Claude / Codex の session ID の保存を試みる。session ID や state を保存できない場合は警告し、レビュー結果は使う。state がある場合、前回成功レビューから 1 時間以内なら reviewer ごとに session を再開し、失敗した resume は fresh session で再実行する。Codex reviewer はユーザーの指示と skills から分離した共有 `CODEX_HOME` を使い、1 時間を過ぎた rollout は Codex reviewer の起動時に整理する。対象 patch が空なら reviewer を起動せず skip し、その HEAD を記録する。`--cached` は session 再開と state 更新の対象外。
 
 - **指摘に対応したあと、同じ差分をレビューし直さない。** 対応で差分が変われば新しい指摘が出るので、繰り返すと終わらない
-- **reviewer の retry は 1 回まで。** 初回 result が欠落または無効なら、その reviewer の全 evaluation を retry 対象にします。retry 後も有効な結果がない evaluation を未評価として報告し、失敗出力にある原因を添えます。有効な部分結果がある場合はその完了済み evaluation を保持し、retry が失敗しても未完了の evaluation だけを未評価として報告します。同じ差分で 2 回続けて reviewer run が失敗するなら、差分が reviewer のコンテキストに収まらない場合 (`Prompt is too long`) を含め、起動し直しても結果は変わらない
+- **reviewer の retry は 1 回まで。** 初回 result が欠落または無効なら、その reviewer の全 evaluation を retry 対象にします。retry 後も有効な結果がない evaluation を未評価として報告し、診断 JSON の `backend_stderr_tail` があればその内容を原因として添えます。有効な部分結果がある場合はその完了済み evaluation を保持し、retry が失敗しても未完了の evaluation だけを未評価として報告します。同じ差分で 2 回続けて reviewer run が失敗するなら、差分が reviewer のコンテキストに収まらない場合 (`Prompt is too long`) を含め、起動し直しても結果は変わらない
 - **reviewer が 1 つも結果を返さなかったら、12 観点すべてを `⚠️ 未評価` にし、Summary の件数の代わりにレビュー不能だったことと原因を書く。** 指摘 0 件と同じ出力にすると、呼び出し元がレビュー済みとして先に進む
 
 ## Backend execution
@@ -29,10 +29,11 @@ runner は余分な field、余分または重複した evaluation ID、大小�
 
 `not-applicable` は対象を確認し、その観点が差分の構造上無関係と判断した場合に限ります。評価に必要な入力や参照がない、または制約により確認できない場合を N/A にしないでください。
 
-reviewer 実行や結果検査に失敗した場合、本文を含まない診断 JSON の保存を試みます。診断用 directory の準備、hash 算出、保存に失敗した場合も reviewer の実行と有効な結果は継続します。
+reviewer 実行や結果検査に失敗した場合、既知の認証情報形式を伏せた backend stderr の末尾を含む診断 JSON の保存を試みます。診断用 directory の準備、hash 算出、保存に失敗した場合も reviewer の実行と有効な結果は継続します。
 
-- 記録項目: `run_id`、reviewer、終了コード、scope、execution mode、実効 engine / model / effort、取得できた patch と prompt の SHA-256、固定 `reason_code` と `field_path`
-- 保存しない項目: prompt、diff、index、result、stdout、stderr、認証情報、manifest 本文
+- 記録項目: `run_id`、reviewer、終了コード、scope、execution mode、実効 engine / model / effort、取得できた patch と prompt の SHA-256、固定 `reason_code` と `field_path`、失敗 backend の stderr の末尾 8192 byte (既知の認証情報は伏せる)
+- 保存しない項目: prompt、diff、index、result、stdout、stderr 全体、検出した認証情報の値、manifest 本文
+- 認識できない形式の機密情報が stderr に含まれる場合、その値が診断 JSON に残る可能性があります
 - 保存先: `XDG_CACHE_HOME` が未設定なら `$HOME/.cache/self-review/diagnostics`
 - 権限と保持期間: directory は 0700、file は 0600。次回起動時に 7 日を超えた自分の記録だけを削除
 - 手動削除: `~/.agents/skills/self-review/scripts/review-diagnostics clear`
@@ -58,7 +59,7 @@ runner は全 reviewer の結果と必須項目を検査した後に session sta
 - commit range の retry は manifest に保存された `diff` と `files` を使います。`--cached` は step 1 で作った同じ index snapshot を `GIT_INDEX_FILE` で渡し、その SHA-256 が各実行前に一致することを確認してください。初回に snapshot を使わなかった場合は、index が初回実行後に変わっていないことと対象差分との一致を確認できるときだけ再開し、確認できなければ旧結果と混ぜず再開範囲を呼び出し元へ報告してください。
 - retry では manifest の definition / reference パス、targets、reviewer、agent、model、reasoning effort を変えないでください。definition / reference の本文は実行時に読み込まれるため、本文を修復した後に同じ manifest で再開できます。その他の指示本文が変わった場合、または修復に別のパス、target、reviewer、実効設定が必要な場合は、同じ manifest の retry で解決したことにせず呼び出し元へ報告してください。
 - 許可された retry が残り、対象差分と修復後の定義・参照本文を確認できる場合に限り、元 manifest と未評価 evaluation を含む reviewer を指定して再開してください。修復だけで旧結果を有効化せず、試行上限もリセットしないでください。
-- retry 後も有効な結果がない evaluation は未評価のままにします。有効な評価結果が一度も返らなかった reviewer は、その reviewer の全 evaluation を未評価とします。原因、未確定の点、必要な修復を呼び出し元へ報告し、必須レビューが完了するまで commit / push / PR を進めないでください。ユーザー提供の情報が修復に不要なら、ユーザー入力を待たずに報告してください。
+- retry 後も有効な結果がない evaluation は未評価のままにします。有効な評価結果が一度も返らなかった reviewer は、その reviewer の全 evaluation を未評価とします。失敗した試行の診断 JSON に `backend_stderr_tail` があれば原因の報告に使い、未確定の点と必要な修復を呼び出し元へ伝えてください。必須レビューが完了するまで commit / push / PR を進めないでください。ユーザー提供の情報が修復に不要なら、ユーザー入力を待たずに報告してください。
 
 ## 入力不足からの recovery round
 
@@ -119,7 +120,7 @@ findings は schema 上 reviewer 単位の配列です。初回 result の実施
 
 retry 後も欠けている evaluation を未評価として報告し、必須 reviewer 全員の全 evaluation に有効な結果が揃うまで呼び出し元の `commit` / `push` / `PR` workflow を止める。
 
-通し番号を持つ 12 観点を番号順に並べ、番号を持たない base reviewer (test-philosophy) の評価をその後へ、起動した conditional reviewer の評価をさらにその後へ追加する。
+通し番号を持つ 12 観点 (常時起動する performance reviewer の観点 3 を含む) を番号順に並べ、番号を持たない base reviewer (test-philosophy) の評価をその後へ、起動した conditional reviewer の評価をさらにその後へ追加する。
 未起動の conditional reviewer は出力しない。
 
 ### Dedup ルール
