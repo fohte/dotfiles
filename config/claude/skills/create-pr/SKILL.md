@@ -117,11 +117,11 @@ create-pr skill を起動したら、**最初の応答で**適用される必須
 - Step 2: `lint-draft.ts` による機械的な検査と、文脈を持たないレビュアーによる PR body のレビュー
 - Step 3-4: editor によるレビューと指示への対応。通常フローで実施し、`vibe_mode` では draft を添えて委任元へ通知し、明示的な承認を受けるまで submit しない
 
-「小さい PR だから」「変更が単純だから」「明らかに問題ないから」「効率を優先したい」を理由としたスキップは禁止。これらは典型的な自己判断スキップシグナルで、検出したら必ず実行する。skill のテキストに「必須」「スキップ禁止」と書かれているステップを Claude 側の判断で省略しない。self-review は Conditions の表に定める場合に加え、リポジトリの指示が委任先に self-review を禁じている場合も省略できる。それ以外のスキップは、ユーザーが該当ステップを名指しで明示的に指示した場合に限る。
+「小さい PR だから」「変更が単純だから」「明らかに問題ないから」「効率を優先したい」を理由としたスキップは禁止。これらは典型的な自己判断スキップシグナルで、検出したら必ず実行する。skill のテキストに「必須」「スキップ禁止」と書かれているステップを Claude 側の判断で省略しない。スキップしてよいのは、ユーザーが該当ステップを名指しで明示的に skip 指示した場合、Conditions の表が省略を定めている場合 (`vibe_mode`、`body_only_update`、既存 PR branch への直接 commit)、またはリポジトリの指示が委任先に self-review を禁じている場合のみ。
 
 ## 0. push と diff の crit レビュー
 
-リポジトリの指示で self-review を省略する場合、self-review reviewer の実行結果に関するこの停止条件は適用しない。それ以外の場合、必須 reviewer が同じ engine で 1 回 retry した後も未評価、または結果が `invalid` / `partial` / `empty` なら、`push` / draft 作成 / `submit` のいずれにも進まない。
+self-review reviewer の完了状態による停止条件は、self-review を実行する場合に限り適用する。必須 reviewer が同じ engine で 1 回 retry した後も未評価、または結果が `invalid` / `partial` / `empty` なら、`push` / draft 作成 / `submit` のいずれにも進まない。
 
 まず以下の `git log` を実行し、push 前の結果を Step 0 の判定に使う。
 `vibe_mode` では `crit-approval-review` を実行しない。push と self-review は commit skill の手順に従う。
@@ -136,7 +136,7 @@ git log "origin/$base_branch..HEAD" --oneline
 
 未 push のコミットがなければ push は不要。
 
-上の `git log` に未 push のコミットがあれば `commit` skill の push 手順 (self-review が必要な場合はレビュー → 🔴/🟡 対応 → `git push`) に従って push する。`body_only_update` は push 前の結果で判定し、push 後に確認し直したログで値を変えない。
+上の `git log` に未 push のコミットがあれば `commit` skill の push 手順に従って push する。self-review は、commit skill に定める省略条件に該当する場合を除き、実行する。`body_only_update` は push 前の結果で判定し、push 後に確認し直したログで値を変えない。
 
 `vibe_mode` でも `body_only_update` でもない場合は、push の要否にかかわらず `crit-approval-review` skill で base branch との diff をユーザーにレビューしてもらい、承認されるまで Step 1 に進まない。base ref は「Base branch の解決」の crit review の指定に従う。
 

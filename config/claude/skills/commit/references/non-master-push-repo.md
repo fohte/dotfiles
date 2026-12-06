@@ -25,12 +25,12 @@ EOF
 
 6. `git status` で成功を確認
 7. **`self-review` skill でレビュー (条件付き必須、1 回のみ)**: push する前に、これから push する全コミットをまとめてレビューする。リポジトリの指示が委任先に self-review を禁じている場合は実行しない。それ以外の省略条件と、🔴 Critical / 🟡 Warning への対応方針は下記「push 前レビュー」を参照
-8. `git push` (upstream 未設定の場合は `git push -u origin HEAD`)。**「push してよいか」を尋ねて止まらない**: commit → (self-review が必要な場合は実施) → push は一連の継続フローであり、途中の確認は CLAUDE.md の「作業を止めない」原則に反する
+8. `git push` (upstream 未設定の場合は `git push -u origin HEAD`)。**「push してよいか」を尋ねて止まらない**: commit → push 前レビューで self-review を実行または明記された省略条件を適用 → push は一連の継続フローであり、途中の確認は CLAUDE.md の「作業を止めない」原則に反する
 
 ## push 前レビュー
 
 リポジトリの `AGENTS.md` などが委任先に self-review をしないよう明示している場合、vibe mode かどうかにかかわらず、このレビューを実行しない。該当する指示がない場合は、`git push` の前にその push に含まれる全コミットをまとめて `self-review` skill でレビューする。
-リポジトリの指示でレビューを省略する場合、self-review reviewer の実行結果に関する以下の制約も適用しない。該当する指示がない場合、必須 reviewer が同じ engine で retry した後も未評価、または結果が `invalid` / `partial` / `empty` なら `commit` と `push` を続けない。
+規定された省略条件で self-review を省略する場合、self-review reviewer の実行結果を理由に `commit` や `push` を止めない。self-review を実行する場合は、必須 reviewer が同じ engine で retry した後も未評価、または結果が `invalid` / `partial` / `empty` なら `commit` と `push` を続けない。
 self-review skill は manifest に列挙した reviewer を `run-external-reviewers` 経由で並列実行し、12 観点の統合レポートを返す。
 **レビューは 1 回の push につき 1 回だけ実行する**。
 コミットのたびに繰り返さない。
