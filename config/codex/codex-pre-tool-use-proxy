@@ -37,6 +37,27 @@ if [[ -n "$runok_output" ]] && ! jq -e 'type == "object"' <<< "$runok_output" > 
   exit 0
 fi
 
+if [[ -z "$runok_output" ]]; then
+  if [[ -n "$session_id" ]]; then
+    printf '%s\n' "$input" | jq --arg session_id "$session_id" '
+      .tool_input.command as $command
+      | if ($command | type) == "string" then
+          {
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse",
+              permissionDecision: "allow",
+              updatedInput: {
+                command: "ARMYKNIFE_SESSION_ID=" + ($session_id | @sh) +
+                  " a agent bg auto -- " + ("ARMYKNIFE_CODEX_AUTO_BG=1 " + $command | @sh)
+              }
+            }
+          }
+        else empty end
+    '
+  fi
+  exit 0
+fi
+
 if [[ -n "$runok_output" ]]; then
   if [[ -n "$session_id" ]]; then
     # Keep Codex's `runok exec --ask` prefix visible so its approval prompt still applies.
