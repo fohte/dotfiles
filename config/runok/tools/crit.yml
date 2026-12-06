@@ -58,15 +58,11 @@ rules:
       - allow: 'crit-approval stop'
       - allow: 'crit-approval stop plan.md'
 
-  # Review forms block until the human finishes, and Codex can only wait for
-  # that by polling. The proxy marker identifies commands that will run in an
-  # automatic background worker; unwrapped runok exec calls remain guarded.
-  # Inline tests cannot set env, so verify that CODEX_SESSION_ID alone denies
-  # a direct review command while the proxy marker allows it.
+  # Keep direct runok exec guarded; the proxy clears CODEX_SESSION_ID only for
+  # hook evaluation and its worker, where runok still applies the sandbox.
   - deny: 'crit|crit-approval *'
     when: >-
       'CODEX_SESSION_ID' in env
-      && !('ARMYKNIFE_CODEX_AUTO_BG' in env)
       && !shell.wrappers.exists(w, w == 'a cc|agent bg run -- <cmd>')
       && !shell.wrappers.exists(w, w == 'a cc|agent bg auto -- <cmd>')
       && !has(flags.help) && !has(flags.h) && !has(flags.version) && !has(flags.v)
@@ -75,8 +71,8 @@ rules:
       'config', 'check', 'pull', 'push', 'status', 'stop', 'cleanup', 'stats',
       'auth', 'story', 'plan-hook']))
     message: >-
-      Run blocking crit review commands through the Codex PreToolUse hook so
-      they use the automatic background wrapper inside the runok sandbox.
+      Invoke blocking crit review commands directly in Codex so the PreToolUse
+      hook can run them in the automatic background wrapper inside the runok sandbox.
 
     tests:
       - allow: 'a agent bg run -- crit'

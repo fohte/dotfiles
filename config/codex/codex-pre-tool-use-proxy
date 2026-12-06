@@ -19,7 +19,7 @@ deny_pre_tool_use() {
   }'
 }
 
-if ! runok_output=$(printf '%s\n' "$input" | ARMYKNIFE_CODEX_AUTO_BG=1 runok hook --agent codex); then
+if ! runok_output=$(printf '%s\n' "$input" | env -u CODEX_SESSION_ID runok hook --agent codex); then
   deny_pre_tool_use "runok could not produce a hook response."
   exit 0
 fi
@@ -34,9 +34,8 @@ if [[ -n "$runok_output" ]]; then
     # Keep Codex's `runok exec --ask` prefix visible so its approval prompt still applies.
     runok_output=$(jq --arg session_id "$session_id" '
       def background_wrapper($command; $session_id):
-        "ARMYKNIFE_CODEX_AUTO_BG=1 " +
+        "unset CODEX_SESSION_ID; " +
         "ARMYKNIFE_SESSION_ID=" + ($session_id | @sh) +
-        " CODEX_SESSION_ID=" + ($session_id | @sh) +
         " a agent bg auto -- " + ($command | @sh);
 
       if .hookSpecificOutput.permissionDecision == "allow" and
