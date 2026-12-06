@@ -19,12 +19,15 @@ deny_pre_tool_use() {
   }'
 }
 
-hook_env=()
-if [[ -n "$session_id" ]]; then
-  hook_env=(ARMYKNIFE_CODEX_AUTO_BG=1)
-fi
+run_runok_hook() {
+  if [[ -n "$session_id" ]]; then
+    printf '%s\n' "$input" | ARMYKNIFE_CODEX_AUTO_BG=1 runok hook --agent codex
+  else
+    printf '%s\n' "$input" | runok hook --agent codex
+  fi
+}
 
-if ! runok_output=$(printf '%s\n' "$input" | env "${hook_env[@]}" runok hook --agent codex); then
+if ! runok_output=$(run_runok_hook); then
   deny_pre_tool_use "runok could not produce a hook response."
   exit 0
 fi

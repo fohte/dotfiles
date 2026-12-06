@@ -58,8 +58,8 @@ rules:
       - allow: 'crit-approval stop'
       - allow: 'crit-approval stop plan.md'
 
-  # Keep direct runok exec guarded; the proxy sets this marker only for its
-  # hook evaluation and the command passed to the background worker.
+  # This routing marker distinguishes commands handled by Codex's automatic
+  # background wrapper while keeping CODEX_SESSION_ID available to the worker.
   - deny: 'crit|crit-approval *'
     when: >-
       'CODEX_SESSION_ID' in env
