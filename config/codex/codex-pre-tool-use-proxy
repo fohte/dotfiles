@@ -42,8 +42,12 @@ if [[ -n "$runok_output" ]]; then
         (.hookSpecificOutput.updatedInput.command | type == "string") then
         .hookSpecificOutput.updatedInput.command as $command
         | .hookSpecificOutput.updatedInput.command = (
-            if ($command | startswith("runok exec --ask")) then
-              "runok exec --ask -- " + (background_wrapper($command; $session_id) | @sh)
+            if ($command | startswith("runok exec --ask --hook-origin ")) then
+              (try ($command | capture("^runok exec --ask --hook-origin (?<token>[^ ]+)").token) catch null) as $hook_origin
+              | if $hook_origin == null then $command
+                else "runok exec --ask --hook-origin " + ($hook_origin | @sh) +
+                  " -- " + (background_wrapper($command; $session_id) | @sh)
+                end
             else background_wrapper($command; $session_id)
             end
           )
