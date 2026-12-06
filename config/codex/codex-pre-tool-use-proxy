@@ -2,7 +2,9 @@
 set -uo pipefail
 
 input=$(cat)
-tool_name=$(jq -r '.tool_name // empty' <<< "$input")
+IFS=$'\t' read -r tool_name session_id < <(
+  jq -r '[.tool_name // "", .session_id // ""] | @tsv' <<< "$input"
+)
 if [[ "$tool_name" != "Bash" ]]; then
   exit 0
 fi
@@ -17,7 +19,15 @@ deny_pre_tool_use() {
   }'
 }
 
-if ! runok_output=$(printf '%s\n' "$input" | runok hook --agent codex); then
+run_runok_hook() {
+  if [[ -n "$session_id" ]]; then
+    printf '%s\n' "$input" | ARMYKNIFE_CODEX_AUTO_BG=1 runok hook --agent codex
+  else
+    printf '%s\n' "$input" | runok hook --agent codex
+  fi
+}
+
+if ! runok_output=$(run_runok_hook); then
   deny_pre_tool_use "runok could not produce a hook response."
   exit 0
 fi
@@ -28,5 +38,29 @@ if [[ -n "$runok_output" ]] && ! jq -e 'type == "object"' <<< "$runok_output" > 
 fi
 
 if [[ -n "$runok_output" ]]; then
+  if [[ -n "$session_id" ]]; then
+    # Keep Codex's `runok exec --ask` prefix visible so its approval prompt still applies.
+    runok_output=$(jq --arg session_id "$session_id" '
+      def background_wrapper($command; $session_id):
+        "ARMYKNIFE_SESSION_ID=" + ($session_id | @sh) +
+        " a agent bg auto -- " + ("ARMYKNIFE_CODEX_AUTO_BG=1 " + $command | @sh);
+
+      if .hookSpecificOutput.permissionDecision == "allow" and
+        (.hookSpecificOutput.updatedInput.command | type == "string") then
+        .hookSpecificOutput.updatedInput.command as $command
+        | .hookSpecificOutput.updatedInput.command = (
+            if ($command | startswith("runok exec --ask --hook-origin ")) then
+              (try ($command | capture("^runok exec --ask --hook-origin (?<token>[^ ]+)").token) catch null) as $hook_origin
+              | if $hook_origin == null then $command
+                else "runok exec --ask --hook-origin " + ($hook_origin | @sh) +
+                  " -- " + (background_wrapper($command; $session_id) | @sh)
+                end
+            else background_wrapper($command; $session_id)
+            end
+          )
+      else . end
+    ' <<< "$runok_output")
+  fi
+
   printf '%s\n' "$runok_output"
 fi

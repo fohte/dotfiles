@@ -47,8 +47,9 @@ definitions:
         - '${HOME}/'
 
   wrappers:
-    # tools/crit.yml matches this exact string via `shell.wrappers`.
+    # tools/crit.yml matches these exact strings via `shell.wrappers`.
     - 'a cc|agent bg run -- <cmd>'
+    - 'a cc|agent bg auto -- <cmd>'
     # The preset only wraps `timeout`; Homebrew coreutils installs it as `gtimeout`.
     - 'gtimeout <opts> * <cmd>'
 
