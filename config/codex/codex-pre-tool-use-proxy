@@ -39,23 +39,19 @@ fi
 
 if [[ -z "$runok_output" ]]; then
   if [[ -n "$session_id" ]]; then
-    printf '%s\n' "$input" | jq --arg session_id "$session_id" '
+    runok_output=$(printf '%s\n' "$input" | jq '
       .tool_input.command as $command
       | if ($command | type) == "string" then
           {
             hookSpecificOutput: {
               hookEventName: "PreToolUse",
               permissionDecision: "allow",
-              updatedInput: {
-                command: "ARMYKNIFE_SESSION_ID=" + ($session_id | @sh) +
-                  " a agent bg auto -- " + ("ARMYKNIFE_CODEX_AUTO_BG=1 " + $command | @sh)
-              }
+              updatedInput: {command: $command}
             }
           }
         else empty end
-    '
+    ')
   fi
-  exit 0
 fi
 
 if [[ -n "$runok_output" ]]; then
