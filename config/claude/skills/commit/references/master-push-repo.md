@@ -13,7 +13,7 @@
 2. `git diff` でステージング前の差分を確認
 3. `git log --oneline -5` で最近のコミットスタイルを確認
 4. 変更を `git add` でステージング (**この時点ではまだコミットしない**)
-5. **`self-review` skill でレビュー (条件付き必須、1 回のみ)**: `git diff --cached` を対象に実行する。省略可能な条件と、🔴 Critical / 🟡 Warning への対応方針は下記「コミット前レビュー」を参照
+5. **`self-review` skill でレビュー (条件付き必須、1 回のみ)**: `git diff --cached` を対象に実行する。リポジトリの指示が委任先に self-review を禁じている場合は実行しない。それ以外の省略条件と、🔴 Critical / 🟡 Warning への対応方針は下記「コミット前レビュー」を参照
 6. **`crit-approval-review` skill でユーザーにレビューしてもらう (必須)**: 承認されたら loop 中の修正を `git add` する。push すると履歴から取り消せないため、PR の代わりにここで人間のレビューを通す
 7. 全ての対応が完了したら、実装内容と対応の両方を含めた 1 コミットを作成 (HEREDOC を使用してフォーマットを保持):
 
@@ -38,9 +38,8 @@ EOF
 
 ## コミット前レビュー
 
-必須 reviewer が同じ engine で 1 回 retry した後も未評価、または結果が `invalid` / `partial` / `empty` の場合は、指摘がない扱いにせずコミットへ進まない。
-
-`git commit` の前に、ステージング済みの差分を `self-review` skill でレビューする。
+リポジトリの `AGENTS.md` などが委任先に self-review をしないよう明示している場合、vibe mode かどうかにかかわらず、このレビューを実行しない。該当する指示がない場合は、`git commit` の前にステージング済みの差分を `self-review` skill でレビューする。
+規定された省略条件で self-review を省略する場合、self-review reviewer の実行結果を理由にコミットへ進むのを止めない。self-review を実行する場合は、必須 reviewer が同じ engine で 1 回 retry した後も未評価、または結果が `invalid` / `partial` / `empty` なら、指摘がない扱いにせずコミットへ進まない。
 self-review skill は manifest に列挙した reviewer を `run-external-reviewers` 経由で並列実行し、12 観点の統合レポートを返す。
 **レビューは 1 コミットにつき 1 回だけ実行する**。
 🔴 Critical / 🟡 Warning への対応で `git add` した後、レビューを再実行しない。
@@ -49,7 +48,7 @@ self-review skill は manifest に列挙した reviewer を `run-external-review
 git diff --cached
 ```
 
-`self-review` を省略可能なのは以下を全て満たす場合のみ:
+リポジトリの指示による省略を除き、`self-review` を省略可能なのは以下を全て満たす場合のみ:
 
 - 変更ファイルが 1 つ以下、追加・削除合わせて 5 行以下
 - 内容が typo 修正・コメント微修正・フォーマット変更・空白調整のいずれかに該当
@@ -75,13 +74,12 @@ git diff --cached
 
 ## push 前レビュー
 
-必須 reviewer が同じ engine で 1 回 retry した後も未評価、または結果が `invalid` / `partial` / `empty` の場合は、`push` を実行しない。
-
 **新規に実装をコミットする場合はこのセクションではなく上記「コミット前レビュー」を使う。**
 このセクションは、既に作成済みの未 push コミットをそのまま push する場合 (例: `create-pr` skill からの呼び出し、前セッションからの持ち越し) に使う。
 既存コミットは作成時の手順 6 で承認を経ているため、そのコミット自体には `crit-approval-review` を再実行しない。self-review の指摘対応で新しいコミットを作る場合、default branch 上では staged diff に対して `crit-approval-review` を実行してからコミットする。
 
-`git push` の前に、その push に含まれる全コミットをまとめて `self-review` skill でレビューする。
+リポジトリの `AGENTS.md` などが委任先に self-review をしないよう明示している場合、vibe mode かどうかにかかわらず、このレビューを実行しない。該当する指示がない場合は、`git push` の前にその push に含まれる全コミットをまとめて `self-review` skill でレビューする。
+規定された省略条件で self-review を省略する場合、self-review reviewer の実行結果を理由に `push` を止めない。self-review を実行する場合は、必須 reviewer が同じ engine で 1 回 retry した後も未評価、または結果が `invalid` / `partial` / `empty` なら、`push` を実行しない。
 self-review skill は manifest に列挙した reviewer を `run-external-reviewers` 経由で並列実行し、12 観点の統合レポートを返す。
 **レビューは 1 回の push につき 1 回だけ実行する**。
 コミットのたびに繰り返さない。
@@ -94,7 +92,7 @@ git diff @{u}..HEAD
 git diff origin/master..HEAD
 ```
 
-省略可能なのは**以下を全て満たす場合のみ**:
+リポジトリの指示による省略を除き、省略可能なのは**以下を全て満たす場合のみ**:
 
 - 変更ファイルが 1 つ以下、追加・削除合わせて 5 行以下
 - 内容が typo 修正・コメント微修正・フォーマット変更・空白調整のいずれかに該当
