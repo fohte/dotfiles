@@ -58,11 +58,12 @@ rules:
       - allow: 'crit-approval stop'
       - allow: 'crit-approval stop plan.md'
 
-  # Keep direct runok exec guarded; the proxy clears CODEX_SESSION_ID only for
-  # hook evaluation and its worker, where runok still applies the sandbox.
+  # Keep direct runok exec guarded; the proxy sets this marker only for its
+  # hook evaluation and the command passed to the background worker.
   - deny: 'crit|crit-approval *'
     when: >-
       'CODEX_SESSION_ID' in env
+      && !('ARMYKNIFE_CODEX_AUTO_BG' in env && env.ARMYKNIFE_CODEX_AUTO_BG == '1')
       && !shell.wrappers.exists(w, w == 'a cc|agent bg run -- <cmd>')
       && !shell.wrappers.exists(w, w == 'a cc|agent bg auto -- <cmd>')
       && !has(flags.help) && !has(flags.h) && !has(flags.version) && !has(flags.v)
