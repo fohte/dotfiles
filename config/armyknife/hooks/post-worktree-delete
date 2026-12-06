@@ -2,16 +2,25 @@
 # post-worktree-delete hook for armyknife.
 # Called by armyknife after removing a worktree.
 #
-# Only ARMYKNIFE_MERGED and ARMYKNIFE_REPO_ROOT are used: deleting a merged
-# branch may advance the base, so every remaining worktree is checked.
+# Repository-specific cleanup runs for every deletion. Conflict notifications
+# are only needed when deleting a merged branch may have advanced the base.
 set -euo pipefail
 
-if [[ "${ARMYKNIFE_MERGED:-false}" != "true" || -z "${ARMYKNIFE_REPO_ROOT:-}" ]]; then
+if [[ -z "${ARMYKNIFE_REPO_ROOT:-}" ]]; then
   exit 0
 fi
 
 repo_root="$ARMYKNIFE_REPO_ROOT"
 if [[ ! -d "$repo_root" ]]; then
+  exit 0
+fi
+
+repo_hook="$repo_root/.armyknife/hooks/post-worktree-delete"
+if [[ -x "$repo_hook" ]] && ! "$repo_hook"; then
+  printf 'warning: %s failed; continuing with conflict notifications\n' "$repo_hook" >&2
+fi
+
+if [[ "${ARMYKNIFE_MERGED:-false}" != "true" ]]; then
   exit 0
 fi
 
