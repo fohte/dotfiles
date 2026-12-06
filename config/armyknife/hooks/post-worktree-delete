@@ -14,10 +14,38 @@ repo_root="$ARMYKNIFE_REPO_ROOT"
 if [[ ! -d "$repo_root" ]]; then
   exit 0
 fi
+repo_root="$(cd -P "$repo_root" && pwd)" || exit 0
+
+is_project_trusted() {
+  local project_path="$1"
+  local home_path="${HOME:-}"
+  local claude_json="$home_path/.claude.json"
+  local codex_config="$home_path/.codex/config.toml"
+
+  if [[ -f "$claude_json" ]] &&
+    jq -e --arg path "$project_path" \
+      '.projects[$path].hasTrustDialogAccepted == true' \
+      "$claude_json" > /dev/null; then
+    return 0
+  fi
+
+  if [[ -f "$codex_config" ]] &&
+    yq -p toml -o json "$codex_config" |
+    jq -e --arg path "$project_path" \
+      '.projects[$path].trust_level == "trusted"' > /dev/null; then
+    return 0
+  fi
+
+  return 1
+}
 
 repo_hook="$repo_root/.armyknife/hooks/post-worktree-delete"
-if [[ -x "$repo_hook" ]] && ! "$repo_hook"; then
-  printf 'warning: %s failed; continuing with conflict notifications\n' "$repo_hook" >&2
+if [[ -x "$repo_hook" ]] && is_project_trusted "$repo_root"; then
+  if "$repo_hook"; then
+    :
+  else
+    printf 'warning: %s failed; continuing with remaining hook processing\n' "$repo_hook" >&2
+  fi
 fi
 
 if [[ "${ARMYKNIFE_MERGED:-false}" != "true" ]]; then
