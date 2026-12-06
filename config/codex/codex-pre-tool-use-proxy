@@ -37,6 +37,23 @@ if [[ -n "$runok_output" ]] && ! jq -e 'type == "object"' <<< "$runok_output" > 
   exit 0
 fi
 
+if [[ -z "$runok_output" ]]; then
+  if [[ -n "$session_id" ]]; then
+    runok_output=$(printf '%s\n' "$input" | jq '
+      .tool_input.command as $command
+      | if ($command | type) == "string" then
+          {
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse",
+              permissionDecision: "allow",
+              updatedInput: {command: $command}
+            }
+          }
+        else empty end
+    ')
+  fi
+fi
+
 if [[ -n "$runok_output" ]]; then
   if [[ -n "$session_id" ]]; then
     # Keep Codex's `runok exec --ask` prefix visible so its approval prompt still applies.
