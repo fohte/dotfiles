@@ -31,8 +31,8 @@ readonly FALLBACK_MODEL='sonnet'
 
 model=$(echo "$input" | jq -r '.tool_input.model // empty')
 if [ "$tool_name" = "spawn_agent" ]; then
-  IFS=$'\t' read -r subagent_type fork_turns < <(
-    echo "$input" | jq -r '[.tool_input.agent_type // "", .tool_input.fork_turns // ""] | @tsv'
+  IFS=$'\x1f' read -r subagent_type fork_turns < <(
+    echo "$input" | jq -r '[.tool_input.agent_type // "", .tool_input.fork_turns // ""] | join("\u001f")'
   )
 else
   subagent_type=$(echo "$input" | jq -r '.tool_input.subagent_type // "general-purpose"')
