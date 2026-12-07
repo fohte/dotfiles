@@ -37,8 +37,15 @@ else
 fi
 
 # `fork` always mirrors the parent session (model included) and ignores the
-# model parameter entirely, so there is nothing to fill in.
-if [ -n "$model" ] || [ "$subagent_type" = "fork" ]; then
+# model parameter entirely, so Claude Code calls must not specify one.
+if [ "$tool_name" != "spawn_agent" ] && [ "$subagent_type" = "fork" ]; then
+  if [ -n "$model" ]; then
+    jq -nc '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Agent subagent_type: \"fork\" inherits the parent model. Remove the model parameter or use a different subagent_type."}}'
+  fi
+  exit 0
+fi
+
+if [ -n "$model" ]; then
   exit 0
 fi
 
