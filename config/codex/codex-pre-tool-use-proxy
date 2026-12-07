@@ -2,8 +2,8 @@
 set -uo pipefail
 
 input=$(cat)
-IFS=$'\t' read -r tool_name session_id < <(
-  jq -r '[.tool_name // "", .session_id // ""] | @tsv' <<< "$input"
+IFS=$'\t' read -r tool_name session_id tool_use_id < <(
+  jq -r '[.tool_name // "", .session_id // "", .tool_use_id // ""] | @tsv' <<< "$input"
 )
 if [[ "$tool_name" != "Bash" ]]; then
   exit 0
@@ -57,9 +57,11 @@ fi
 if [[ -n "$runok_output" ]]; then
   if [[ -n "$session_id" ]]; then
     # Keep Codex's `runok exec --ask` prefix visible so its approval prompt still applies.
-    runok_output=$(jq --arg session_id "$session_id" '
-      def background_wrapper($command; $session_id):
+    runok_output=$(jq --arg session_id "$session_id" --arg tool_use_id "$tool_use_id" '
+      def background_wrapper($command; $session_id; $tool_use_id):
         "ARMYKNIFE_SESSION_ID=" + ($session_id | @sh) +
+        (if $tool_use_id == "" then ""
+         else " ARMYKNIFE_TOOL_USE_ID=" + ($tool_use_id | @sh) end) +
         " a agent bg auto -- " + ("ARMYKNIFE_CODEX_AUTO_BG=1 " + $command | @sh);
 
       if .hookSpecificOutput.permissionDecision == "allow" and
@@ -70,9 +72,9 @@ if [[ -n "$runok_output" ]]; then
               (try ($command | capture("^runok exec --ask --hook-origin (?<token>[^ ]+)").token) catch null) as $hook_origin
               | if $hook_origin == null then $command
                 else "runok exec --ask --hook-origin " + ($hook_origin | @sh) +
-                  " -- " + (background_wrapper($command; $session_id) | @sh)
+                  " -- " + (background_wrapper($command; $session_id; $tool_use_id) | @sh)
                 end
-            else background_wrapper($command; $session_id)
+            else background_wrapper($command; $session_id; $tool_use_id)
             end
           )
       else . end
