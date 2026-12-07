@@ -32,8 +32,18 @@ readonly FALLBACK_MODEL='sonnet'
 model=$(echo "$input" | jq -r '.tool_input.model // empty')
 if [ "$tool_name" = "spawn_agent" ]; then
   subagent_type=$(echo "$input" | jq -r '.tool_input.agent_type // empty')
+  fork_turns=$(echo "$input" | jq -r '.tool_input.fork_turns // empty')
 else
   subagent_type=$(echo "$input" | jq -r '.tool_input.subagent_type // "general-purpose"')
+fi
+
+# `fork_turns: "all"` (the default) copies the parent history and uses its
+# model, so Codex calls must not specify a model or receive the fallback below.
+if [ "$tool_name" = "spawn_agent" ] && { [ -z "$fork_turns" ] || [ "$fork_turns" = "all" ]; }; then
+  if [ -n "$model" ]; then
+    jq -nc '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "spawn_agent with fork_turns: \"all\" (or omitted) inherits the parent model. Remove the model parameter or set fork_turns to \"none\"."}}'
+  fi
+  exit 0
 fi
 
 # `fork` always mirrors the parent session (model included) and ignores the
