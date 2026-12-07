@@ -3,8 +3,11 @@ set -uo pipefail
 
 input=$(cat)
 IFS=$'\t' read -r tool_name session_id tool_use_id < <(
-  jq -r '[.tool_name // "", .session_id // "", .tool_use_id // ""] | @tsv' <<< "$input"
+  jq -r '[.tool_name // "", .session_id // "", .tool_use_id // ""] | map(if . == "" then "__EMPTY__" else . end) | @tsv' <<< "$input"
 )
+tool_name=${tool_name//__EMPTY__/}
+session_id=${session_id//__EMPTY__/}
+tool_use_id=${tool_use_id//__EMPTY__/}
 if [[ "$tool_name" != "Bash" ]]; then
   exit 0
 fi
