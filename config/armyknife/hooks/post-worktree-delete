@@ -108,7 +108,7 @@ claim_notification() {
   fi
 
   previous_key="$(jq -r --arg id "$notification_id" '.[$id] // empty' <<< "$state_json")" || return 1
-  if [[ "$previous_key" == "$conflict_key" ]]; then
+  if [[ "$previous_key" == "$conflict_key" || "$previous_key" == *":$conflict_key" ]]; then
     printf '%s\n' duplicate
     return 0
   fi
@@ -187,7 +187,7 @@ check_worktree_conflicts() {
     return 0
   fi
 
-  conflict_key="$base_ref:$base_oid:$branch_name:$branch_oid"
+  conflict_key="$branch_name:$branch_oid"
   if [[ "$peer_worktrees_resolved" != true ]]; then
     resolve_peer_worktrees "$peers_json" "$repo_worktrees" || return 0
     peer_worktrees_resolved=true
