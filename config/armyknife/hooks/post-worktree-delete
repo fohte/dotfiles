@@ -108,6 +108,7 @@ claim_notification() {
   fi
 
   previous_key="$(jq -r --arg id "$notification_id" '.[$id] // empty' <<< "$state_json")" || return 1
+  # Duplicate claims leave the base ref and base OID in legacy keys.
   if [[ "$previous_key" == "$conflict_key" || "$previous_key" == *":$conflict_key" ]]; then
     printf '%s\n' duplicate
     return 0
