@@ -493,13 +493,13 @@ rules:
       - pass: 'git clean -f -x'
       - allow: 'git clean -fd --exclude=build'
 
-  # `-x` removes ignored files too; `args` includes `clean`, so other values look like pathspecs.
-  # `-e`/`--exclude` values also look like paths, so those `-x` combinations fall through to ask.
+  # `args` includes `clean` and exclude values, so it cannot distinguish them from pathspecs.
+  # `-x` with `-e`/`--exclude` therefore falls through to ask.
   - allow: 'git [-C *] clean *'
     when: >-
       flags.exists(k, k.contains('n')) ||
       !flags.exists(k, k != 'exclude' && k.contains('x')) ||
-      (!flags.exists(k, k == 'e' || k == 'exclude') && args.exists(a, a != 'clean'))
+      (!flags.exists(k, k.contains('e')) && args.exists(a, a != 'clean'))
     tests:
       - allow: 'git clean -n'
       - allow: 'git clean --dry-run -d'
@@ -516,6 +516,8 @@ rules:
       - pass: 'git clean -fdx -e "*.local.*"'
       - pass: 'git clean -fdx --exclude keep'
       - pass: 'git clean -fdx --exclude=keep'
+      - pass: 'git clean -fdxe keep'
+      - pass: 'git clean -xe keep -fd'
 
   - deny: 'git clone *'
     message: 'Use ghq for fohte-owned repos, or opensrc for third-party code reading.'
