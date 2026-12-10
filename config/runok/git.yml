@@ -495,6 +495,7 @@ rules:
 
   # `args` includes `clean` and exclude values, so it cannot distinguish them from pathspecs.
   # `-x` with `-e`/`--exclude` therefore falls through to ask.
+  # `contains('e')` catches bundles like `-fdxe`; `--force` and `--quiet` also fall through.
   - allow: 'git [-C *] clean *'
     when: >-
       flags.exists(k, k.contains('n')) ||
