@@ -493,8 +493,8 @@ rules:
       - pass: 'git clean -f -x'
       - allow: 'git clean -fd --exclude=build'
 
-  # `-x` removes ignored files too; exclude patterns are not pathspecs.
-  # `args` includes `clean` itself, so other values are treated as pathspecs.
+  # `-x` removes ignored files too; `args` includes `clean`, so other values look like pathspecs.
+  # `-e`/`--exclude` values also look like paths, so those `-x` combinations fall through to ask.
   - allow: 'git [-C *] clean *'
     when: >-
       flags.exists(k, k.contains('n')) ||
