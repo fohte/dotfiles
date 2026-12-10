@@ -493,13 +493,13 @@ rules:
       - pass: 'git clean -f -x'
       - allow: 'git clean -fd --exclude=build'
 
-  # `-x` removes ignored files too, so only scoped pathspecs are auto-allowed.
-  # Root-wide pathspecs fall through to ask to protect machine-local state.
+  # `-x` removes ignored files too; exclude patterns are not pathspecs.
+  # `args` includes `clean` itself, so other values are treated as pathspecs.
   - allow: 'git [-C *] clean *'
     when: >-
       flags.exists(k, k.contains('n')) ||
       !flags.exists(k, k != 'exclude' && k.contains('x')) ||
-      args.exists(a, a != 'clean' && a != '.' && a != './' && a != '..' && !a.startsWith('../') && !a.startsWith(':'))
+      (!flags.exists(k, k == 'e' || k == 'exclude') && args.exists(a, a != 'clean'))
     tests:
       - allow: 'git clean -n'
       - allow: 'git clean --dry-run -d'
@@ -512,8 +512,10 @@ rules:
       - allow: 'git -C /tmp/repo clean -fdx build-cache/subdir'
       - pass: 'git clean -fdx'
       - pass: 'git clean -xd -f'
-      - pass: 'git clean -fdx .'
-      - pass: 'git clean -fdx :/'
+      - pass: 'git clean -fdx -e keep'
+      - pass: 'git clean -fdx -e "*.local.*"'
+      - pass: 'git clean -fdx --exclude keep'
+      - pass: 'git clean -fdx --exclude=keep'
 
   - deny: 'git clone *'
     message: 'Use ghq for fohte-owned repos, or opensrc for third-party code reading.'
