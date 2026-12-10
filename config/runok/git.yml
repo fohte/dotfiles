@@ -473,14 +473,8 @@ rules:
       - deny: 'git reset --hard'
       - deny: 'git reset HEAD file.txt'
       - deny: 'git -C /tmp reset --hard HEAD~1'
-  # `git clean` never touches tracked files, so committed work survives any
-  # variant. Ignored files are where unrecoverable machine-local state
-  # lives (`.env`, `*.local.*`, `.role`). `-X` can remove an entire ignored
-  # parent directory even when the pathspec names a child, so reject it.
-  # `-x` can target ignored artifacts safely when a pathspec is present; a
-  # bare `-x` would also remove ignored state at the repository root. Any
-  # token containing `n` is a dry run regardless of other flags (git's own
-  # semantics), and `--exclude` only adjusts ignore rules.
+  # `-X` can remove an ignored parent directory even when the pathspec names
+  # a child. Any flag containing `n` is a dry run and bypasses this deny rule.
   - deny: 'git [-C *] clean *'
     when: >-
       flags.exists(k, k.contains('X')) &&
@@ -499,18 +493,13 @@ rules:
       - pass: 'git clean -f -x'
       - allow: 'git clean -fd --exclude=build'
 
-  # Plain forms delete untracked files only — a residual risk accepted in
-  # exchange for frictionless cleanup. `-x` forms also delete ignored
-  # files, so they must name a pathspec: a bare `git clean -fdx` at the
-  # repo root would sweep `.env` / `*.local.*` / `.role`, and falls
-  # through to ask instead. The `args` check works because `args` always
-  # contains the literal `clean` subcommand token (see the `git config`
-  # rule below); anything beyond it is a pathspec.
+  # `-x` removes ignored files too, so only scoped pathspecs are auto-allowed.
+  # Root-wide pathspecs fall through to ask to protect machine-local state.
   - allow: 'git [-C *] clean *'
     when: >-
       flags.exists(k, k.contains('n')) ||
       !flags.exists(k, k != 'exclude' && k.contains('x')) ||
-      args.exists(a, a != 'clean')
+      args.exists(a, a != 'clean' && a != '.' && a != './' && a != '..' && !a.startsWith('../') && !a.startsWith(':'))
     tests:
       - allow: 'git clean -n'
       - allow: 'git clean --dry-run -d'
@@ -523,6 +512,8 @@ rules:
       - allow: 'git -C /tmp/repo clean -fdx build-cache/subdir'
       - pass: 'git clean -fdx'
       - pass: 'git clean -xd -f'
+      - pass: 'git clean -fdx .'
+      - pass: 'git clean -fdx :/'
 
   - deny: 'git clone *'
     message: 'Use ghq for fohte-owned repos, or opensrc for third-party code reading.'
