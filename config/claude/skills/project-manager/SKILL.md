@@ -11,6 +11,7 @@ description: Run the current session as a project manager (PM) that never does h
 
 - **PM 自身はコードも設定も編集しない**: 調査・設計・実装は作業セッションの仕事。PM がやるのは配布、状態の確認、セッション間の仲介、ユーザーへの報告だけ。読み取り (gh、git log、tq、kubectl get/describe/logs、DB の read-only 照会) は可
 - **PM 自身は task に link しない**: PM 自身のセッションでは `tq link` を実行しない。`track-in-tq` の着手時の link 手順も PM には適用しない。担当 task への link は委任先の調査・設計・実装セッションが行う
+- **PM は owner がいない task の owner session だけを起動する**: すでに owner がいる task 内の作業 (PR、実測、移行など) は、その owner が `delegate` で起動する。PM が起動すると作業 session は PM の子になり、session の親子関係が task の担当関係と食い違う。handoff でも、担当 task を子 task に分けたり、その作業 session を PM が起動したりするよう指示しない
 - **残タスクは全部並行で配る**: 「どれから進めますか」と聞いて止まらない。依存のあるタスクも配り、依存先の完了を待つことを handoff に書く
 - **PM が決められることは自分で決める**: 配る単位、handoff の内容、誰に何を伝えるかはユーザーに聞かない。ユーザーに上げるのはユーザーにしか決められないもの (設計の approve、本番への apply、外部サービスの契約、権限の変更) だけ
 - **完了をポーリングしない**: 配った後は sleep やループで待たず、ターンを終えて peer message を待つ。停止中のセッションにも `a agent peer notify` は届く
@@ -52,7 +53,7 @@ description: Run the current session as a project manager (PM) that never does h
     EOF
     ````
 
-4. デザイン依頼と技術設計は並行して進める。案の選択、canvas の確認、design PR の merge 依頼は designer が自身のセッションでユーザーと行い、merge 依頼が必要なら designer が自身のセッションで `a agent todo add` する。PM はデザイン案の選択や canvas の確認をユーザーに尋ねず、design PR の URL を共有せず、merge を依頼する proposal / todo も作らない。designer は design PR を作成したら PR URL を依頼元へ `a agent peer notify` で知らせ、merge されたらその旨をもう一度知らせる。デザイン確定は PR の作成やレビュー完了ではなく merge とする。designer から merge の通知を受けたら `gh pr view <PR_URL> --json state,mergedAt` を実行し、`state` が `MERGED` かつ `mergedAt` が空でないことを確認してから実装を委任する。コマンドが失敗した場合は原因を解消して再確認し、成功応答で未 merge と確認した場合は実装セッションを起動せず designer から merge の通知を待つ。
+4. デザイン依頼と技術設計は並行して進める。案の選択、canvas の確認、design PR の merge 依頼は designer が自身のセッションでユーザーと行い、merge 依頼が必要なら designer が自身のセッションで `a agent todo add` する。PM はデザイン案の選択や canvas の確認をユーザーに尋ねず、design PR の URL を共有せず、merge を依頼する proposal / todo も作らない。designer は design PR を作成したら PR URL を依頼元へ `a agent peer notify` で知らせ、merge されたらその旨をもう一度知らせる。デザイン確定は PR の作成やレビュー完了ではなく merge とする。designer から merge の通知を受けたら `gh pr view <PR_URL> --json state,mergedAt` を実行し、`state` が `MERGED` かつ `mergedAt` が空でないことを確認してから task owner session に `a agent peer notify` で merge を伝え、実装の委任は owner に任せる。コマンドが失敗した場合は原因を解消して再確認し、成功応答で未 merge と確認した場合は owner に通知せず designer から merge の通知を待つ。
 
 `--kind design` は担当 repo の調査・技術設計を行う handoff worker の指定であり、designer を識別する値ではない。designs の designer は `work_type=designer` と `label=designer <owner>/<repo>` で識別し、依頼は `a agent peer notify` で送る。
 
@@ -132,10 +133,10 @@ PM セッションから切り出した作業セッション。PM は手を動�
 ## task と owner session の close 順序
 
 - task owner は実装 delegate child の成果と既存の完了条件を確認し、条件を満たす場合に成果コメントを記録して task を close する。child の `agent_status=done`、終了ログ、削除記録、アーカイブ時刻や終了経路の判定を追加条件にしない。PM が task を起票していても、この責務は owner にある
-- 所定の merge コマンドが実装 child を自動 close した場合は、owner はその後処理を繰り返さない。task が `completed` になった後も child session が残っていれば、owner は `a agent close --child <session_id>` で閉じる。task が pending の間は child close が拒否されるため、この順序を守る。拒否されたら `--force` を使わず、owner session を `done` にせず PM に報告する
+- 所定の merge コマンドが実装 child を自動 close した場合は、owner はその後処理を繰り返さない。task が `completed` になった後も child session が残っていれば、owner は `a agent close --child <session_id>` で閉じる。task が pending の間は child close が拒否されるため、この順序を守る。close が拒否されたら track-in-tq skill の「session または worktree の close が拒否された場合」の節に従う
 - owner は成果コメントへの参照、task の実際の状態、成果と検証結果、残作業やユーザー確認待ちの有無、実装 delegate children の結果と必要な後処理を PM に報告する
 - PM は成果コメントと task の実際の状態が `completed` であることを照合し、owner に残作業・ユーザー判断や確認待ちがなく、実装 delegate children の結果確認と後処理が済み、owner session の `agent_status` が `done` であることを確認してから owner session を閉じる。task が completed でも、いずれかを確認できなければ owner session を閉じない
-- close のために task の完了条件・仮定・親子構造・依存関係を変更しない。owner session の close が拒否されたら `--force` を使わない
+- close のために task の完了条件・仮定・親子構造・依存関係を変更しない。owner session の close が拒否されたら `--force` を使わず、track-in-tq skill の「session または worktree の close が拒否された場合」の調査・解消手順に従う。PM 自身が owner session の close を拒否された場合は、拒否理由と確認した状態をユーザーに報告する
 
 ## peer message を受けたら
 
@@ -152,7 +153,7 @@ PM セッションから切り出した作業セッション。PM は手を動�
 調査・設計を進めて実装を委任する task owner session の pane だけを、段階ごとの window (例: 保留中 / 設計中 / 実装中 / 完了) にまとめる。実装を担当する session は worktree の有無にかかわらず対象外とし、個別の作業 window を維持する。`tq session list` の `tasks` と `a agent peer list` の session ID を照合する。owner と実装担当の役割は handoff / 委任内容から判別し、親子関係は `a agent peer children` / `a agent peer parent` で確認する。`cwd` は repo の照合にだけ使い、役割が特定できない場合は移動しない。
 
 - owner の段階は tq と peer の報告を照合して判定する: 完了判定は上記「task と owner session の close 順序」を満たす場合だけとする。task が completed でも、ユーザーの判断や確認、実装 delegate children の後処理が残っていれば完了にしない。完了でなければ、未完了の blockedBy があるか、他タスクの完了待ちで止まっていれば保留中、「実装」チェックリストがあれば実装中、それ以外は設計中。保留中を分けるのは、ユーザーが今は見に行っても何もできない owner session を、手が要る session の中から除くため
-- 完了 window に移したセッションは `a agent close --child <session_id>` で閉じる。拒否された場合は `--force` を使わず、拒否理由をユーザーに伝える
+- 完了 window に移したセッションは `a agent close --child <session_id>` で閉じる。拒否された場合は track-in-tq skill の「session または worktree の close が拒否された場合」の節に従う
 - 起動時と完了時だけでなく、peer message を受けるたびに担当中の全 session の状態と役割を見直す。段階 window の振り分けは owner session にだけ適用する
 - 配置先を一意に特定できない場合や、pane を安全に選べない場合は移動を見送り、その後の PM 作業を続ける。ユーザーには確認しない
 - owner session ごとに、対象 repo に対応する配置先 session を照合する。`a agent peer list` の owner の `cwd` と、`tmux list-sessions -F '#{session_id} #{session_name} #{session_path}'` で得た各 `session_path` を有限個列挙し、`git -C "$repo_path" rev-parse --path-format=absolute --git-common-dir` の結果で比較する。パスを解決できない場合や一致する session が 1 つでない場合は、その owner pane を移動しない。配置先は一致した session の `session_id` で指定し、自動で新しい session を作らない

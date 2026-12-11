@@ -2,16 +2,53 @@
 # post-worktree-delete hook for armyknife.
 # Called by armyknife after removing a worktree.
 #
-# Only ARMYKNIFE_MERGED and ARMYKNIFE_REPO_ROOT are used: deleting a merged
-# branch may advance the base, so every remaining worktree is checked.
+# Repository-specific cleanup runs for every deletion. Conflict notifications
+# are only needed when deleting a merged branch may have advanced the base.
 set -euo pipefail
 
-if [[ "${ARMYKNIFE_MERGED:-false}" != "true" || -z "${ARMYKNIFE_REPO_ROOT:-}" ]]; then
+if [[ -z "${ARMYKNIFE_REPO_ROOT:-}" ]]; then
   exit 0
 fi
 
 repo_root="$ARMYKNIFE_REPO_ROOT"
 if [[ ! -d "$repo_root" ]]; then
+  exit 0
+fi
+repo_root="$(cd -P "$repo_root" && pwd)" || exit 0
+
+is_project_trusted() {
+  local project_path="$1"
+  local home_path="${HOME:-}"
+  local claude_json="$home_path/.claude.json"
+  local codex_config="$home_path/.codex/config.toml"
+
+  if [[ -f "$claude_json" ]] &&
+    jq -e --arg path "$project_path" \
+      '.projects[$path].hasTrustDialogAccepted == true' \
+      "$claude_json" > /dev/null; then
+    return 0
+  fi
+
+  if [[ -f "$codex_config" ]] &&
+    yq -p toml -o json "$codex_config" |
+    jq -e --arg path "$project_path" \
+      '.projects[$path].trust_level == "trusted"' > /dev/null; then
+    return 0
+  fi
+
+  return 1
+}
+
+repo_hook="$repo_root/.armyknife/hooks/post-worktree-delete"
+if [[ -x "$repo_hook" ]] && is_project_trusted "$repo_root"; then
+  if "$repo_hook"; then
+    :
+  else
+    printf 'warning: %s failed; continuing with remaining hook processing\n' "$repo_hook" >&2
+  fi
+fi
+
+if [[ "${ARMYKNIFE_MERGED:-false}" != "true" ]]; then
   exit 0
 fi
 
@@ -71,7 +108,8 @@ claim_notification() {
   fi
 
   previous_key="$(jq -r --arg id "$notification_id" '.[$id] // empty' <<< "$state_json")" || return 1
-  if [[ "$previous_key" == "$conflict_key" ]]; then
+  # Duplicate claims leave the base ref and base OID in legacy keys.
+  if [[ "$previous_key" == "$conflict_key" || "$previous_key" == *":$conflict_key" ]]; then
     printf '%s\n' duplicate
     return 0
   fi
@@ -150,7 +188,7 @@ check_worktree_conflicts() {
     return 0
   fi
 
-  conflict_key="$base_ref:$base_oid:$branch_name:$branch_oid"
+  conflict_key="$branch_name:$branch_oid"
   if [[ "$peer_worktrees_resolved" != true ]]; then
     resolve_peer_worktrees "$peers_json" "$repo_worktrees" || return 0
     peer_worktrees_resolved=true

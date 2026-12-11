@@ -47,8 +47,9 @@ definitions:
         - '${HOME}/'
 
   wrappers:
-    # tools/crit.yml matches this exact string via `shell.wrappers`.
+    # tools/crit.yml matches these exact strings via `shell.wrappers`.
     - 'a cc|agent bg run -- <cmd>'
+    - 'a cc|agent bg auto -- <cmd>'
     # The preset only wraps `timeout`; Homebrew coreutils installs it as `gtimeout`.
     - 'gtimeout <opts> * <cmd>'
 
@@ -110,7 +111,7 @@ rules:
         !definitions.vars["safe-rm-files"].exists(p, glob_matches(p, a))
       )
     message: 'Blocked because deleting repo files with rm bypasses git safety (tracked files and uncommitted work can vanish unrecoverably)'
-    fix_suggestion: 'git clean -fdX <path> (ignored artifacts) / git clean -fd <path> (untracked) / git rm <path> (tracked). Plain rm is for paths outside the repo.'
+    fix_suggestion: 'git clean -fdx <path> (ignored artifacts) / git clean -fd <path> (untracked) / git rm <path> (tracked). Plain rm is for paths outside the repo.'
     tests:
       - deny: 'rm tests/foo.test.ts'
       - deny: 'rm pnpm-lock.yaml'
@@ -672,7 +673,7 @@ rules:
   - deny: '*'
     when: 'shell.loop_kind in ["while", "until"]'
     message: 'while/until loops are fragile busy-wait polling.'
-    fix_suggestion: 'Use a native --watch/wait flag (gh pr checks --watch, kubectl wait, ...) or a deterministic polling command instead.'
+    fix_suggestion: 'Use a native --watch/wait flag (gh run watch -i 60, gh pr checks --watch, kubectl wait, ...) or a deterministic polling command instead.'
     tests:
       - deny: 'while true; do sleep 1; done'
       - deny: 'until curl -sf https://example.com; do sleep 1; done'
@@ -684,7 +685,7 @@ rules:
     when: >-
       args.size() != 1 || !args[0].matches('^([0-4](\\.[0-9]*)?|5(\\.0*)?|\\.[0-9]+)s?$')
     message: 'Only a single sleep duration of 5 seconds or less is allowed; longer sleeps block the session while they wait.'
-    fix_suggestion: 'Use a native --watch/wait flag (gh pr checks --watch, gh run watch, kubectl wait, ...), or run the command in the background and end the turn to wait for its completion notification. To check back later in Claude Code, use ScheduleWakeup.'
+    fix_suggestion: 'Use a native --watch/wait flag (gh pr checks --watch, gh run watch -i 60, kubectl wait, ...), or run the command in the background and end the turn to wait for its completion notification. To check back later in Claude Code, use ScheduleWakeup.'
     tests:
       - deny: 'sleep 10'
       - deny: 'sleep 1m'

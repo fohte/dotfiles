@@ -16,7 +16,7 @@
     - Codex: `spawn_agent` (model 省略で親を継承、既定で同時 4、ネスト 1 段) を並列に呼び、`wait_agent` (最大 1 時間) で結果を回収する
 - **バックグラウンド完了待ち**: 委任済みの作業を自分で重複実行しない。中間報告では完了/未完了を明確に区別すること。`[agent completed]` 等の完了テキストを自分で生成したり、出力ファイルを途中 Read して完了とみなすのも禁止
     - Claude Code (`run_in_background: true`): システムからの `<task-notification>` が届くまで結論・要約・次ステップに進まない。通知を待つ間、`sleep` / `true` / `echo waiting` のような no-op コマンドで時間を稼がず、何もツールを呼ばずにターンを終えて待つこと
-    - Codex: `a agent bg run -- <command>` で起動し、`write_stdin` などでポーリングせずにターンを終えて待つ。終了すると `<background-task-complete>` メッセージでセッションが再開され、そこに stdout を書き出したファイルのパスが入っている
+    - Codex: 長いコマンドは自動で裏の実行に移る。移った後は `<background-task-complete>` の通知までポーリングやログの読み直しをせず、ほかに作業がなければターンを終えて待つ
 
 ## 行動規範
 
@@ -40,8 +40,7 @@
 ### コマンド
 
 - GitHub: use `gh` (e.g., `gh issue view` for issue URLs)
-- rm: prefer `git rm` for tracked files; never pass `-f`. Repo 内の生成物 (dist, node_modules, `*.gen.*` など ignored なもの) の削除は `rm` でなく `git clean -fdX <path>`、untracked の削除は `git clean -fd <path>` を使う (tracked は消えない。ただし `-X` は ignored な `.env` / `*.local.*` も消しうるので path を必ず絞る)
-- worktree の削除: ユーザーに頼まず、worktree の外から `a agent close <worktree の path>` を実行する。未 merge の branch の確認で止まった場合は branch の内容を確認し、破棄してよい場合に限り `--force` を付けて再実行する。`--force` は session・変更・process の確認を省略するため、未コミットの変更や worktree 内で動く process が原因で拒否された場合は force せず、その理由をユーザーに報告する
+- rm: prefer `git rm` for tracked files; never pass `-f`. Repo 内の生成物 (dist, node_modules, `*.gen.*` など ignored なもの) の削除は `rm` でなく `git clean -fdx <path>`、untracked の削除は `git clean -fd <path>` を使う (tracked は消えない。ただし `-x` は指定範囲内の ignored な `.env` / `*.local.*` も消しうるので path を必ず絞る)
 - 一時ファイル: セッション専用ディレクトリ `$AGENT_TMPDIR` の下に `mktemp "$AGENT_TMPDIR/<name>.XXXXXX"` (ディレクトリは `mktemp -d`) で作る。パスを見失った場合は `$AGENT_TMPDIR` 内を検索し、候補が複数なら内容から対象を確認する。`/tmp` 直下や `$TMPDIR` は並列セッションと共有なので、名前で探し直すと別セッションのファイルを拾う (skill が `/tmp/foo.json` のような固定パス例を示していても同様)。Write ツールなど shell 外で使うときは展開済みの絶対パスを渡す
 - search: 文字列そのものを探すときは `rg` (`find`/`grep` より優先)。never search `~` (too heavy)
 - 他の Claude Code / Codex セッションを探すとき: `a agent peer list` (`parent` / `children` は絞り込み版)。出力の `session_id` を使い、`a agent peer notify --message <MESSAGE> <session_id>` で送る (停止中でも内部で再開してから配送される)

@@ -63,7 +63,7 @@ brew 'sops'
 # ===== Containers & Kubernetes =====
 
 # Container runtimes on MacOS (and Linux) with minimal setup
-brew 'colima'
+brew 'colima', restart_service: :changed
 # Create and run Linux containers using lightweight virtual machines
 brew 'container'
 # Pack, ship and run any application as a lightweight container

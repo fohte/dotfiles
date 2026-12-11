@@ -43,12 +43,15 @@ description: Delegate tasks to a separate Claude Code or Codex instance, either 
 - **設計判断**: どの仕組みで実現するか。未決なら design-flow skill で案を出し、ユーザーが選んだ案を確定案とする (design-flow skill は決定を下さず選択を求めて終わる)
 - **バグの原因**: どこが原因でどう直すか。未特定なら debug-flow skill で root cause を特定する。特定できた時点で委任に戻り、修正フェーズには進ませない (debug-flow は原因特定後に自動で修正へ移行し、main で直接作業するリポジトリでは委任せず実装してしまう)
 - **方針を決めるための調査**: 選択肢の比較や実現可能性の確認。research skill で調べる
+- **移動・改名・削除する対象の参照**: 旧名の参照を、作業ツリー全体 (`rg <旧名>`) と open な PR の head (`git fetch origin pull/<番号>/head` の後に `git grep <旧名> FETCH_HEAD`) から全数出し、hit ごとの扱い (書き換える / 履歴として残す / 消す) を決める。一部の hit だけを渡すと、委任先が残りの扱いを自分で選んで委任元の想定とずれる。open な PR の hit を見落とすと、その PR の merge で旧名が戻る
 - **tq タスク**: この委任作業を載せるタスク。まだ無いなら track-in-tq skill を呼んで作る (既存タスクを探す手順もその skill が持つ)。委任先は自分のタスクを作らないので、タスクが無いまま委任すると成果がどこにも記録されない
 - **PR 分割**: 委任先リポジトリの `repo.direct_commit` (判定方法は後述の「使い方」) が `true` でなければ、ユーザーに言われなくても split-into-prs skill で分割し、承認された PR を委任する。分割せずに委任すると、レビューしにくい大きな PR がそのまま出る。split-into-prs は承認された案を tq タスクのチェックリストに記録するので、tq タスクを用意してから分割する。ユーザーが分割を指定・承認済みなら改めて分割しない。分割しても 1 PR に収まるなら、承認を待たずに委任へ進む
 
-確定した内容は根拠付きで `investigated` に、達成状態は `goal` に書く。
+確定した内容は根拠付きで `investigated` に、達成状態は `goal` に書く。委任する PR の checklist 項目の note に `制約` があれば、それも `goal` に書く。
 
 委任先が実装中に細部を調べるのは当然で、禁止しているのは「何をするかを決める調査」を委任することだけ。
+
+launcher を実行する前に `task.yaml` の `goal` と `investigated` を読み返し、委任先が選ばないと進めない点が残っていないか確かめる。対象は振る舞い、範囲、残すものと消すものなど、成果物に表れて差し戻しの理由になりうる点で、関数の分け方のような実装の細部は委任先に任せてよい。「適切に」「必要に応じて」「A か B」のように判断を委ねる言い回しは、未決の点が残っている目印になる。未決の点は委任元が決め、ユーザーの判断が要るなら諮ってから起動する。
 
 ## Codex に委任するときのモデル
 
@@ -271,7 +274,7 @@ additionalContext: | # 任意: 上記に当てはまらない文脈の catch-all
 - **`goal` に調査・設計を含めない**: 「原因を調査して直す」「方法を検討して実装する」は委任できる状態に達していないサイン (前述の「委任前に確定させること」)
 - **成果物の中身まで指示しない**: 特に commit message や PR description に何を書くかを `goal` に書かないこと。委任先は `/commit` や `/create-pr` skill に従って書き方を判断する。「PR description に〇〇を書くこと」「△△を注記すること」と書くと、委任先は skill のルールより委任元の指示を優先してしまい、skill で禁止されている内容 (検討経緯、動作確認手順など) が PR description に混入する。伝えるべきはタスクの `goal` だけであり、「ゴールに付随する情報をどう記録するか」は委任先の skill に任せる
 - **commit/PR 作成の完了条件は task.yaml に書かない**: 締めくくりの「`/commit` skill で commit し、`/create-pr` skill で PR を作成するところまで完了させること。」(direct-commit モードでは「`/commit` skill で commit し、push するところまで完了させること。PR は作成しない。」) は `render-task` が markdown の末尾に常に付与する固定文であり、task.yaml 側に書く・省略する・変更するという判断は発生しない。「commit 不要」「PR 不要」のような独自判断を `goal` に書き加えることも禁止
-- **根拠を含める**: `investigated` に書く調査結果や判断には、その根拠 (ログ、コード箇所、エラーメッセージ、ドキュメント URL など) を添える
+- **根拠を含める**: `investigated` に書く調査結果や判断、前提 (承認済みの commit、ある module の利用者など) には、その根拠 (確かめたコマンドと出力、ログ、コード箇所、エラーメッセージ、ドキュメント URL など) を添える。コマンドがあれば、委任先が同じコマンドで前提が古くなっていないか確かめられる
 - **伝聞を検証済みの事実として書かない**: `investigated` に書いてよいのは自分で確かめた事実に限る。コード中のコメント、Issue や PR の本文、過去の調査メモなど既存の記述を根拠に使う場合は、裏を取ってから書くか、取れていないなら「〜と書かれているが未検証」と出所と検証状況を明示する。委任先はそこに書かれたことを前提として実装し、誤った前提はコード中のコメントや PR description として成果物に定着してしまう。既存の記述が誤診であることは珍しくなく、特に「直せない」「〜が原因」と断定している記述ほど検証する価値が高い
 - **`links` に URL を貼る**: Issue / PR / ドキュメントなど、参考にしたものは URL を `links` に列挙する。特に親 Issue や関連 PR は必須
 - **パスは実在を確認する**: task.yaml にファイルパスやディレクトリパスを含める場合、そのパスが委任先から実際にアクセスできることを事前に確認する。特に worktree 内で作業している場合、本体リポジトリのパスと worktree のパスは異なるため注意する。テンプレートやスキルの指示にあるパスをそのまま使わず、実際の cwd やファイルの所在を確認すること
@@ -390,9 +393,9 @@ armyknife から `<delegation-update>` で merge 通知が来たら、default br
 
 vibe 中に自分で merge した PR について後から届く `<delegation-update>` は処理済みとして扱い、この手順を繰り返さない。
 
-merge 後も委任先が `a agent peer children` に残っていれば (`a gh pr-merge` の自動 close が失敗した場合など)、`label` と `cwd` で merge された PR の委任先を特定し、`a agent close --child <session_id>` で閉じる。`--child` は直接の子でないセッションを閉じる前に拒否する。拒否されたら `--force` を使わず、理由をユーザーに伝える。
+merge 後も委任先が `a agent peer children` に残っていれば (`a gh pr-merge` の自動 close が失敗した場合など)、`label` と `cwd` で merge された PR の委任先を特定し、`a agent close --child <session_id>` で閉じる。close が拒否された場合は track-in-tq skill の「session または worktree の close が拒否された場合」の節に従う。
 
-1. `gh pr view <PR> --json mergeCommit` で merge commit を取り、`gh run list --commit <sha>` の run を `gh run watch <run-id> --exit-status` で待つ。merge 直後は run がまだ作られていないことがあるので、空でも CI 無しとは判断せず、default branch への push で動く workflow が `.github/workflows/` に無いときだけ 3 に進む
+1. `gh pr view <PR> --json mergeCommit` で merge commit を取り、`gh run list --commit <sha>` の run を `gh run watch <run-id> -i 60 --exit-status` で待つ。merge 直後は run がまだ作られていないことがあるので、空でも CI 無しとは判断せず、default branch への push で動く workflow が `.github/workflows/` に無いときだけ 3 に進む
 2. 失敗したら:
     1. `a agent peer list -R <owner>/<repo>/.worktrees/` で同じリポジトリの worktree で動くセッションを洗い出し、`ended` 以外の全員に merge 保留を `a agent peer notify` する。宛先は委任元の子に限らない。送った session_id は解除の通知に使うので控える
     2. 失敗した run ごとに、`tq --author <model> task search "<run の URL>" --status todo` で CI 失敗タスクを探して控える。default branch の CI が落ちると、run の URL を説明文に含むタスクが自動で作られる。このタスクを使わないと、誰も知らないまま放置される。作成は CI の完了とほぼ同時なので、見つからなければ 1 分ほど空けて探し直す
@@ -403,9 +406,10 @@ merge 後も委任先が `a agent peer children` に残っていれば (`a gh pr
     1. `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` で default branch 名を取得し、`git worktree list --porcelain` の最初の `worktree` entry から main checkout の path を特定する。どちらかを特定できない場合は推測せず、理由をユーザーに伝えてここで止める
     2. main checkout の Git directory に `delegate-main-refresh.lock` directory を作る (`git -C <main-checkout> rev-parse --absolute-git-dir` で path を得て `mkdir` する)。同じ repository の merge handler と pull・差分確認・deploy が重なると、生成物の書き込みが競合するため、この directory を lock として全手順の間保持する。作成に失敗した場合は lock を消さず、別 handler が処理中としてユーザーに伝えて止める。自分で作った lock は完了または停止時に `rmdir` で解除する
     3. main checkout の branch が default branch と一致し、`git -C <main-checkout> rev-parse --abbrev-ref --symbolic-full-name @{upstream}` が `origin/<default-branch>` と一致することを確認する。どちらかが異なるか確認できない場合は、理由をユーザーに伝えて lock を解除し、deploy せずに止める
-    4. 更新前の `HEAD` を記録して `git -C <main-checkout> pull --ff-only --no-autostash` を実行する。`--ff-only` は fast-forward できない更新を拒否し、`--no-autostash` は作業中の変更を退避・復元しない。pull が失敗した場合は出力を添えてユーザーに伝え、作業中の変更に触れず、deploy せずに lock を解除する。stash、reset、checkout、autostash、手動 merge / rebase で回避しない
-    5. pull が成功したら、記録した `HEAD` から更新後の `HEAD` までの変更を確認する。dotfiles では `CLAUDE.md` の「設定の反映」に従って deploy の要否と tag を決め、触れた tool の tag だけを選び、main checkout で `dot deploy -t <tag>` を実行する。deploy が失敗した場合は出力を添えてユーザーに伝え、lock を解除する
-    6. deploy が不要な場合も lock を解除する
+    4. 更新前の `HEAD` を記録して `git -C <main-checkout> pull --ff-only --autostash` を実行する。`--ff-only` は fast-forward できない更新を拒否し、`--autostash` は未 commit の変更を一時退避して pull 後に戻す。pull が失敗した場合は出力を添えてユーザーに伝え、deploy せずに lock を解除する。reset、checkout、手動 merge / rebase で回避しない
+    5. pull が成功したら、終了コードだけで判断せず、`git -C <main-checkout> diff --name-only --diff-filter=U` で未解決の衝突がないことを確認する。未解決のファイルがあれば、pull 前後の `HEAD` とその差分で必要になる deploy の内容を確認し、衝突したファイルと pull の出力とともにユーザーに伝える。残った stash を保持し、deploy せずに lock を解除する
+    6. 未解決の衝突がなければ、記録した `HEAD` から更新後の `HEAD` までの変更を確認する。dotfiles では `CLAUDE.md` の「設定の反映」に従って deploy の要否と tag を決め、触れた tool の tag だけを選び、main checkout で `dot deploy -t <tag>` を実行する。deploy が失敗した場合は出力を添えてユーザーに伝え、lock を解除する
+    7. deploy が不要な場合も lock を解除する
 
 merge 保留のメッセージには、委任元からの連絡であること、どの PR の merge 後に default branch の CI が落ちているか、解除の通知が来るまで merge しないこと、merge 以外の作業は続けてよいこと、自分の PR の CI が同じ原因で落ちていても直さないことを書く。解除のメッセージには、どの修正で直ったか、merge してよいことを書く。
 
