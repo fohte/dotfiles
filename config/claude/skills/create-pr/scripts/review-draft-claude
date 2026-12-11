@@ -53,11 +53,6 @@ mcp_config_file="$work_dir/empty-mcp.json"
 auth_token="${ANTHROPIC_AUTH_TOKEN:-}"
 mkdir -p "$tmp_dir" "$empty_cwd"
 
-optional_env_args=()
-[[ -z "${ANTHROPIC_BASE_URL:-}" ]] || optional_env_args+=("ANTHROPIC_BASE_URL=$ANTHROPIC_BASE_URL")
-[[ -z "$auth_token" ]] || optional_env_args+=("ANTHROPIC_AUTH_TOKEN=$auth_token")
-[[ -z "${CLAUDE_CODE_PROMPT_CACHE_TTL:-}" ]] || optional_env_args+=("CLAUDE_CODE_PROMPT_CACHE_TTL=$CLAUDE_CODE_PROMPT_CACHE_TTL")
-
 clean_env_args=(
   env -i
   "HOME=$user_home"
@@ -68,8 +63,10 @@ clean_env_args=(
   "TERM=dumb"
   "LANG=C"
   "LC_ALL=C"
-  "${optional_env_args[@]}"
 )
+[[ -z "${ANTHROPIC_BASE_URL:-}" ]] || clean_env_args+=("ANTHROPIC_BASE_URL=$ANTHROPIC_BASE_URL")
+[[ -z "$auth_token" ]] || clean_env_args+=("ANTHROPIC_AUTH_TOKEN=$auth_token")
+[[ -z "${CLAUDE_CODE_PROMPT_CACHE_TTL:-}" ]] || clean_env_args+=("CLAUDE_CODE_PROMPT_CACHE_TTL=$CLAUDE_CODE_PROMPT_CACHE_TTL")
 
 print_sanitized_diagnostics() {
   local log_file="$1"
@@ -158,6 +155,8 @@ if ! "${clean_env_args[@]}" "$claude_path" auth status > "$auth_status_file" 2> 
     print_sanitized_diagnostics "$stderr_file"
     exit 3
   fi
+  echo "Warning: Claude auth status could not be verified with the supplied token; continuing." >&2
+  print_sanitized_diagnostics "$stderr_file"
 fi
 if [[ -z "$auth_token" ]]; then
   jq -e '.loggedIn == true' \
