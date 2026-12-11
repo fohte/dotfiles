@@ -135,7 +135,7 @@ PM セッションから切り出した作業セッション。PM は手を動�
 - 所定の merge コマンドが実装 child を自動 close した場合は、owner はその後処理を繰り返さない。task が `completed` になった後も child session が残っていれば、owner は `a agent close --child <session_id>` で閉じる。task が pending の間は child close が拒否されるため、この順序を守る。close が拒否されたら track-in-tq skill の「session または worktree の close が拒否された場合」の節に従う
 - owner は成果コメントへの参照、task の実際の状態、成果と検証結果、残作業やユーザー確認待ちの有無、実装 delegate children の結果と必要な後処理を PM に報告する
 - PM は成果コメントと task の実際の状態が `completed` であることを照合し、owner に残作業・ユーザー判断や確認待ちがなく、実装 delegate children の結果確認と後処理が済み、owner session の `agent_status` が `done` であることを確認してから owner session を閉じる。task が completed でも、いずれかを確認できなければ owner session を閉じない
-- close のために task の完了条件・仮定・親子構造・依存関係を変更しない。owner session の close が拒否されたら `--force` を使わず、track-in-tq skill の「session または worktree の close が拒否された場合」の節に従う
+- close のために task の完了条件・仮定・親子構造・依存関係を変更しない。owner session の close が拒否されたら `--force` を使わず、track-in-tq skill の「session または worktree の close が拒否された場合」の調査・解消手順に従う。PM 自身が owner session の close を拒否された場合は、拒否理由と確認した状態をユーザーに報告する
 
 ## peer message を受けたら
 
