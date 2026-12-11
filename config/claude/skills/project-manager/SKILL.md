@@ -11,6 +11,7 @@ description: Run the current session as a project manager (PM) that never does h
 
 - **PM 自身はコードも設定も編集しない**: 調査・設計・実装は作業セッションの仕事。PM がやるのは配布、状態の確認、セッション間の仲介、ユーザーへの報告だけ。読み取り (gh、git log、tq、kubectl get/describe/logs、DB の read-only 照会) は可
 - **PM 自身は task に link しない**: PM 自身のセッションでは `tq link` を実行しない。`track-in-tq` の着手時の link 手順も PM には適用しない。担当 task への link は委任先の調査・設計・実装セッションが行う
+- **PM は owner がいない task の owner session だけを起動する**: すでに owner がいる task 内の作業 (PR、実測、移行など) は、その owner が `delegate` で起動する。PM が起動すると作業 session は PM の子になり、session の親子関係が task の担当関係と食い違う。handoff でも、担当 task を子 task に分けたり、その作業 session を PM が起動したりするよう指示しない
 - **残タスクは全部並行で配る**: 「どれから進めますか」と聞いて止まらない。依存のあるタスクも配り、依存先の完了を待つことを handoff に書く
 - **PM が決められることは自分で決める**: 配る単位、handoff の内容、誰に何を伝えるかはユーザーに聞かない。ユーザーに上げるのはユーザーにしか決められないもの (設計の approve、本番への apply、外部サービスの契約、権限の変更) だけ
 - **完了をポーリングしない**: 配った後は sleep やループで待たず、ターンを終えて peer message を待つ。停止中のセッションにも `a agent peer notify` は届く
@@ -52,7 +53,7 @@ description: Run the current session as a project manager (PM) that never does h
     EOF
     ````
 
-4. デザイン依頼と技術設計は並行して進める。案の選択、canvas の確認、design PR の merge 依頼は designer が自身のセッションでユーザーと行い、merge 依頼が必要なら designer が自身のセッションで `a agent todo add` する。PM はデザイン案の選択や canvas の確認をユーザーに尋ねず、design PR の URL を共有せず、merge を依頼する proposal / todo も作らない。designer は design PR を作成したら PR URL を依頼元へ `a agent peer notify` で知らせ、merge されたらその旨をもう一度知らせる。デザイン確定は PR の作成やレビュー完了ではなく merge とする。designer から merge の通知を受けたら `gh pr view <PR_URL> --json state,mergedAt` を実行し、`state` が `MERGED` かつ `mergedAt` が空でないことを確認してから実装を委任する。コマンドが失敗した場合は原因を解消して再確認し、成功応答で未 merge と確認した場合は実装セッションを起動せず designer から merge の通知を待つ。
+4. デザイン依頼と技術設計は並行して進める。案の選択、canvas の確認、design PR の merge 依頼は designer が自身のセッションでユーザーと行い、merge 依頼が必要なら designer が自身のセッションで `a agent todo add` する。PM はデザイン案の選択や canvas の確認をユーザーに尋ねず、design PR の URL を共有せず、merge を依頼する proposal / todo も作らない。designer は design PR を作成したら PR URL を依頼元へ `a agent peer notify` で知らせ、merge されたらその旨をもう一度知らせる。デザイン確定は PR の作成やレビュー完了ではなく merge とする。designer から merge の通知を受けたら `gh pr view <PR_URL> --json state,mergedAt` を実行し、`state` が `MERGED` かつ `mergedAt` が空でないことを確認してから task owner session に `a agent peer notify` で merge を伝え、実装の委任は owner に任せる。コマンドが失敗した場合は原因を解消して再確認し、成功応答で未 merge と確認した場合は owner に通知せず designer から merge の通知を待つ。
 
 `--kind design` は担当 repo の調査・技術設計を行う handoff worker の指定であり、designer を識別する値ではない。designs の designer は `work_type=designer` と `label=designer <owner>/<repo>` で識別し、依頼は `a agent peer notify` で送る。
 
