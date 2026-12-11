@@ -407,7 +407,7 @@ merge 後も委任先が `a agent peer children` に残っていれば (`a gh pr
     2. main checkout の Git directory に `delegate-main-refresh.lock` directory を作る (`git -C <main-checkout> rev-parse --absolute-git-dir` で path を得て `mkdir` する)。同じ repository の merge handler と pull・差分確認・deploy が重なると、生成物の書き込みが競合するため、この directory を lock として全手順の間保持する。作成に失敗した場合は lock を消さず、別 handler が処理中としてユーザーに伝えて止める。自分で作った lock は完了または停止時に `rmdir` で解除する
     3. main checkout の branch が default branch と一致し、`git -C <main-checkout> rev-parse --abbrev-ref --symbolic-full-name @{upstream}` が `origin/<default-branch>` と一致することを確認する。どちらかが異なるか確認できない場合は、理由をユーザーに伝えて lock を解除し、deploy せずに止める
     4. 更新前の `HEAD` を記録して `git -C <main-checkout> pull --ff-only --autostash` を実行する。`--ff-only` は fast-forward できない更新を拒否し、`--autostash` は未 commit の変更を一時退避して pull 後に戻す。pull が失敗した場合は出力を添えてユーザーに伝え、deploy せずに lock を解除する。reset、checkout、手動 merge / rebase で回避しない
-    5. pull が成功したら、終了コードだけで判断せず、`git -C <main-checkout> diff --name-only --diff-filter=U` で未解決の衝突がないことを確認する。未解決のファイルがあれば、そのファイルと pull の出力を添えてユーザーに伝え、残った stash を保持したまま deploy せずに lock を解除する
+    5. pull が成功したら、終了コードだけで判断せず、`git -C <main-checkout> diff --name-only --diff-filter=U` で未解決の衝突がないことを確認する。未解決のファイルがあれば、pull 前後の `HEAD` とその差分で必要になる deploy の内容を確認し、衝突したファイルと pull の出力とともにユーザーに伝える。残った stash を保持し、deploy せずに lock を解除する
     6. 未解決の衝突がなければ、記録した `HEAD` から更新後の `HEAD` までの変更を確認する。dotfiles では `CLAUDE.md` の「設定の反映」に従って deploy の要否と tag を決め、触れた tool の tag だけを選び、main checkout で `dot deploy -t <tag>` を実行する。deploy が失敗した場合は出力を添えてユーザーに伝え、lock を解除する
     7. deploy が不要な場合も lock を解除する
 
