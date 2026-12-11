@@ -121,18 +121,6 @@ owner に実施中の残作業やユーザー判断・確認待ちがある場�
 close 後に `tq --author <model> task get <id>` で実際の状態が `completed` になったことを確認する。
 所定の merge コマンドで既に自動 close された child は後処理を繰り返さない。task が `completed` になった後も child session が残っていれば owner が `a agent close --child <session_id>` で閉じる。task が pending の間は child close が拒否されるため、この順序を守る。
 
-### session または worktree の close が拒否された場合
-
-session または worktree の close が拒否されたら、拒否理由と残っている対象を調べ、原因を解消してから `--force` を使わずに close し直す。拒否は片付ける対象が残っている合図なので、`--force` で安全確認を迂回しない。
-
-- worktree にプロセスが残っている場合は、何のプロセスかと未保存の変更があるかを調べる。未保存の変更がないと確認したら、未保存の変更がある場合は終了を拒む、そのプログラム自身の終了コマンドで終了する。入力モードによってはキー入力が編集として扱われるため、キー入力を送って終了しない
-- 未保存・未 commit の変更は、変更箇所と変更後の内容を merge 済みの成果と突き合わせ、変更内容がすでに含まれているか確認する。すべて含まれると確認できた場合は、該当箇所を merge 済みの状態に戻し、worktree に差分が残らないことを確認する。含まれない変更は残作業として完了させる
-- 未 merge の commit は `git cherry <merge-target> <worktree-branch>` で変更内容が merge 済みの履歴に含まれるか判定する。`-` で示された commit を merge target 上へ rebase して重複を除き、`+` で示された commit は残作業として完了させる。rebase 後に未 merge commit と worktree の差分が残っていないことを確認する
-- 未完了の作業を破棄するかなど、ユーザー判断が要る場合は PM 管理下なら PM に確認し、それ以外はユーザーに確認する。判断が届くまで owner session を `done` にしない。ユーザーが破棄を決めた場合 (PM 管理下なら PM 経由で届いたユーザーの判断) に限り、handoff skill の未 merge worktree の手順に従い、破棄に必要な場合だけ `--force` を付ける
-- 子 session が実行中、入力待ち、または pending task を持つ場合は、子の完了を待ってから close する
-- `--child` が対象を直接の子ではないために拒否した場合は、対象 session の親に close を依頼する
-- 対象 session の親がいない場合は `a agent peer adopt <session_id>` で引き取り、その親として close する
-
 child session の後処理後、PM 管理下なら成果コメントへの参照、task の実際の状態、残作業・ユーザー確認待ちの有無、child の結果と後処理を PM に報告する。
 
 条件を満たさない場合は `complete` せず、既に完了扱いになっているなら `tq task status <id> todo` に戻す。
@@ -172,3 +160,15 @@ PR が無い作業では `## PR 一覧` ごと省く。
 
 読者向け資料を page にまとめた場合は、完了コメントから参照し、重複する詳細は書かない。
 page が不要な作業では、完了コメントだけで成果が分かるようにする。
+
+### session または worktree の close が拒否された場合
+
+session または worktree の close が拒否されたら、拒否理由と残っている対象を調べ、原因を解消してから `--force` を使わずに close し直す。拒否は片付ける対象が残っている合図なので、`--force` で安全確認を迂回しない。
+
+- worktree にプロセスが残っている場合は、何のプロセスかと未保存の変更があるかを調べる。未保存の変更がないと確認したら、そのプログラム自身の終了コマンドで終了する。そのコマンドには、未保存の変更がある場合に終了を拒むものを使う。入力モードによってはキー入力が編集として扱われるため、キー入力を送って終了しない
+- 未保存・未 commit の変更は、変更箇所と変更後の内容を merge 済みの成果と突き合わせ、変更内容がすでに含まれているか確認する。すべて含まれると確認できた場合は、該当箇所を merge 済みの状態に戻し、worktree に差分が残らないことを確認する。含まれない変更は残作業として完了させる
+- 未 merge の commit は `gh pr view <PR> --json state,headRefOid,mergeCommit` で関連 PR の状態と head を確認する。PR が merged で、その `headRefOid` が worktree branch の HEAD と一致し、worktree が clean なら、squash merge を含むどの merge 方法でも branch の commit は merge 済みとして扱う。close を再試行し、未 merge worktree の確認が出た場合は内容を確認した上で削除を確定する。head が一致しない場合は PR の head 以降の変更を、関連 PR がない場合は branch 全体の変更を merge 済みの成果と突き合わせる。squash merge では commit ごとの patch 比較だけで取り込み済みか判定できないため、個別 commit の patch 比較だけを根拠にしない。含まれていない変更は残作業として完了させる
+- 未完了の作業を破棄するかなど、ユーザー判断が要る場合は PM 管理下なら PM に確認し、それ以外はユーザーに確認する。判断が届くまで owner session を `done` にしない。ユーザーが破棄を決めた場合 (PM 管理下なら PM 経由で届いたユーザーの判断) に限り、handoff skill の未 merge worktree の手順に従い、破棄に必要な場合だけ `--force` を付ける
+- 子 session が実行中、入力待ち、または pending task を持つ場合は、子の完了を待ってから close する
+- `--child` が対象を直接の子ではないために拒否した場合は、対象 session の親に close を依頼する
+- 対象 session の親がいない場合は `a agent peer adopt <session_id>` で引き取り、その親として close する
