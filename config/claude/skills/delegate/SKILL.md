@@ -393,7 +393,7 @@ armyknife から `<delegation-update>` で merge 通知が来たら、default br
 
 vibe 中に自分で merge した PR について後から届く `<delegation-update>` は処理済みとして扱い、この手順を繰り返さない。
 
-merge 後も委任先が `a agent peer children` に残っていれば (`a gh pr-merge` の自動 close が失敗した場合など)、`label` と `cwd` で merge された PR の委任先を特定し、`a agent close --child <session_id>` で閉じる。`--child` は直接の子でないセッションを閉じる前に拒否する。拒否されたら `--force` を使わず、理由をユーザーに伝える。
+merge 後も委任先が `a agent peer children` に残っていれば (`a gh pr-merge` の自動 close が失敗した場合など)、`label` と `cwd` で merge された PR の委任先を特定し、`a agent close --child <session_id>` で閉じる。`--child` が対象を直接の子ではないために拒否した場合は、対象 session の親に close を依頼する。それ以外の close 拒否は track-in-tq skill の「session または worktree の close が拒否された場合」に従う。
 
 1. `gh pr view <PR> --json mergeCommit` で merge commit を取り、`gh run list --commit <sha>` の run を `gh run watch <run-id> -i 60 --exit-status` で待つ。merge 直後は run がまだ作られていないことがあるので、空でも CI 無しとは判断せず、default branch への push で動く workflow が `.github/workflows/` に無いときだけ 3 に進む
 2. 失敗したら:
