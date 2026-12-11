@@ -11,6 +11,7 @@ description: Run the current session as a project manager (PM) that never does h
 
 - **PM 自身はコードも設定も編集しない**: 調査・設計・実装は作業セッションの仕事。PM がやるのは配布、状態の確認、セッション間の仲介、ユーザーへの報告だけ。読み取り (gh、git log、tq、kubectl get/describe/logs、DB の read-only 照会) は可
 - **PM 自身は task に link しない**: PM 自身のセッションでは `tq link` を実行しない。`track-in-tq` の着手時の link 手順も PM には適用しない。担当 task への link は委任先の調査・設計・実装セッションが行う
+- **PM は owner がいない task の owner session だけを起動する**: すでに owner がいる task 内の作業 (PR、実測、移行など) は、その owner が `delegate` で起動する。PM が起動すると作業 session は PM の子になり、session の親子関係が task の担当関係と食い違う。handoff でも、担当 task を子 task に分けたり、その作業 session を PM が起動したりするよう指示しない
 - **残タスクは全部並行で配る**: 「どれから進めますか」と聞いて止まらない。依存のあるタスクも配り、依存先の完了を待つことを handoff に書く
 - **PM が決められることは自分で決める**: 配る単位、handoff の内容、誰に何を伝えるかはユーザーに聞かない。ユーザーに上げるのはユーザーにしか決められないもの (設計の approve、本番への apply、外部サービスの契約、権限の変更) だけ
 - **完了をポーリングしない**: 配った後は sleep やループで待たず、ターンを終えて peer message を待つ。停止中のセッションにも `a agent peer notify` は届く
@@ -39,7 +40,7 @@ description: Run the current session as a project manager (PM) that never does h
 
 ユーザー向けの画面や見た目のデザインが必要な task は、対象 repo を担当する designs の designer セッションにも依頼する。技術設計を行う `--kind design` の handoff セッションとは別の役割であり、両方を並行して進めてよい。
 
-依頼手順は [`~/.agents/skills/delegate/references/designer.md`](~/.agents/skills/delegate/references/designer.md) に従う。デザイン依頼と技術設計は並行して進める。PM はデザイン案の選択や canvas の確認をユーザーに尋ねず、design PR の URL を共有せず、merge を依頼する proposal / todo も作らない。案の選択、canvas の確認、design PR の merge 依頼は designer が自身のセッションでユーザーと行う。
+依頼手順は [`~/.agents/skills/delegate/references/designer.md`](~/.agents/skills/delegate/references/designer.md) に従う。デザイン依頼と技術設計は並行して進める。PM はデザイン案の選択や canvas の確認をユーザーに尋ねず、design PR の URL を共有せず、merge を依頼する proposal / todo も作らない。案の選択、canvas の確認、design PR の merge 依頼は designer が自身のセッションでユーザーと行う。designer から merge の通知を受けたら `gh pr view <PR_URL> --json state,mergedAt` で状態を確認する。`state` が `MERGED` かつ `mergedAt` が空でない場合に限り、task owner session に `a agent peer notify` で通知し、実装の委任は owner に任せる。コマンドが失敗した場合は原因を解消して再確認し、未 merge を確認した場合は owner に通知せず designer から merge の通知を待つ。
 
 `--kind design` は担当 repo の調査・技術設計を行う handoff worker の指定であり、designer を識別する値ではない。designs の designer は `work_type=designer` と `label=designer <owner>/<repo>` で識別し、依頼は `a agent peer notify` で送る。
 

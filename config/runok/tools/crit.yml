@@ -58,28 +58,22 @@ rules:
       - allow: 'crit-approval stop'
       - allow: 'crit-approval stop plan.md'
 
-  # Review forms block until the human finishes, and Codex can only wait for
-  # that by polling. Codex exports CODEX_SESSION_ID to `runok exec`, not to
-  # the hook process, so this is enforced at exec time.
-  # Inline tests cannot set env: verify with `CODEX_SESSION_ID=x runok check`
-  # that `crit` and `crit-approval` are denied directly and their `a agent bg
-  # run --` forms are allowed, and run `runok test` without CODEX_SESSION_ID
-  # or the review-form allow tests above fail.
+  # This routing marker distinguishes commands handled by Codex's automatic
+  # background wrapper while keeping CODEX_SESSION_ID available to the worker.
   - deny: 'crit|crit-approval *'
     when: >-
       'CODEX_SESSION_ID' in env
+      && !('ARMYKNIFE_CODEX_AUTO_BG' in env && env.ARMYKNIFE_CODEX_AUTO_BG == '1')
       && !shell.wrappers.exists(w, w == 'a cc|agent bg run -- <cmd>')
+      && !shell.wrappers.exists(w, w == 'a cc|agent bg auto -- <cmd>')
       && !has(flags.help) && !has(flags.h) && !has(flags.version) && !has(flags.v)
       && (size(args) == 0 || !(args[0] in [
       'comment', 'comments', 'share', 'fetch', 'unpublish', 'install',
       'config', 'check', 'pull', 'push', 'status', 'stop', 'cleanup', 'stats',
       'auth', 'story', 'plan-hook']))
     message: >-
-      Do not run blocking crit review commands directly. Run
-      `a agent bg run -- <this crit command>` and end your turn without
-      polling; you will be resumed with a <background-task-complete> message
-      when the review is finished, however long it takes.
-    fix_suggestion: 'a agent bg run -- crit ...'
+      Invoke blocking crit review commands directly in Codex so the PreToolUse
+      hook can run them in the automatic background wrapper inside the runok sandbox.
 
     tests:
       - allow: 'a agent bg run -- crit'

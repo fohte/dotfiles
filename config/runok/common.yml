@@ -47,8 +47,9 @@ definitions:
         - '${HOME}/'
 
   wrappers:
-    # tools/crit.yml matches this exact string via `shell.wrappers`.
+    # tools/crit.yml matches these exact strings via `shell.wrappers`.
     - 'a cc|agent bg run -- <cmd>'
+    - 'a cc|agent bg auto -- <cmd>'
     # The preset only wraps `timeout`; Homebrew coreutils installs it as `gtimeout`.
     - 'gtimeout <opts> * <cmd>'
 
@@ -110,7 +111,7 @@ rules:
         !definitions.vars["safe-rm-files"].exists(p, glob_matches(p, a))
       )
     message: 'Blocked because deleting repo files with rm bypasses git safety (tracked files and uncommitted work can vanish unrecoverably)'
-    fix_suggestion: 'git clean -fdX <path> (ignored artifacts) / git clean -fd <path> (untracked) / git rm <path> (tracked). Plain rm is for paths outside the repo.'
+    fix_suggestion: 'git clean -fdx <path> (ignored artifacts) / git clean -fd <path> (untracked) / git rm <path> (tracked). Plain rm is for paths outside the repo.'
     tests:
       - deny: 'rm tests/foo.test.ts'
       - deny: 'rm pnpm-lock.yaml'
