@@ -11,6 +11,7 @@
     - handoff やタスクに、ユーザーが決めると書いてある
     - 実装先リポジトリで `a config get repo.vibe` が `true` を返さない。この場合は今までどおり、設計全体と、手順 4 で PR 分割をする場合はその分割案を、crit で approve してもらってから実装に入る
 4. **PR 分割と記録。** 実装先リポジトリの `repo.direct_commit` が `true` でないなら、split-into-prs skill で PR 分割を決め、handoff の「担当タスク」に記載した ID の「実装」チェックリストへ記録する。手順 3 でユーザーに出す論点が無ければ、分割は承認を待たずに記録する。読者向け資料が必要なら、track-in-tq skill の「何をどこに書くか」に従って tq page にまとめる。task description には書かない
+   担当 task 内の作業を tq の子 task に分けない。分け方は track-in-tq skill の基準に従う
 5. **実装が必要なら delegate skill で委任する。** 自分で実装しない。委任してよいのは原因が特定でき、手順 3 でユーザーに出した論点が決まってからである。1 委任 = 1 PR。PR 分割に従い、最初の 1 PR だけ委任して、残りは前の PR が merge されてから改めて委任する
     - 委任先の engine、model、reasoning effort は通常は選択中 profile の `delegate` type 設定を使う。ユーザーがいずれかを明示した場合だけ、対応する launcher flag で値を渡す。1 回の起動のために profile の全体選択を書き換えない
     - **delegate launcher に `--tq-task-id` で上記タスクの ID を必ず渡す。** 渡さないと委任先の PR がどのタスクにも載らない
