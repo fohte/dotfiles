@@ -22,6 +22,8 @@ description: Split a task into a set of small, single-concern PRs that can be im
 1. **現状を調べる**: 影響範囲のファイルと既存の構造を実際に読む。想像で分割しない
 2. **共通の土台を探す**: 型定義、スキーマ、インターフェース、設定の受け皿など、複数の変更が同時に必要とするものを特定する。これが最初の 1 PR になり、以降が並列化できるかを決める
 3. **関心事ごとに束ねる**: 「同じ理由で一緒に変わるもの」を 1 PR にまとめる
+    - 完了条件を検索で書ける (例: 旧名の `rg` が 0 件) なら、この時点でその検索を実行し、全 hit をいずれかの PR の変更範囲に割り当てる。どの PR にも割り当てていない hit は全 PR の merge 後も残り、完了条件を満たせない
+    - 系列全体に効く制約 (互換用の仕組みを作らない、完了した記録を書き換えない、数値の出力を変えない、など) は、出力の「全 PR 共通の制約」1 か所にまとめる。PR ごとに書き分けると、一部の PR の委任で制約が漏れ、その PR が差し戻される
 4. **依存を見る**: PR 間の前後関係を確認し、今すぐ着手できるものと、先行 PR の merge を待つものを分ける
 5. **各 PR が単独で成立するか検証する**: それだけ merge しても壊れず、それだけ revert しても戻せるか。成立しないなら隣の PR と統合する
 
@@ -30,6 +32,10 @@ description: Split a task into a set of small, single-concern PRs that can be im
 以下の形式で出力する。委任先へのプロンプトはここでは書かない (delegate の担当)。
 
 ```markdown
+## 全 PR 共通の制約
+
+- <系列全体で守ること>
+
 ## Batch 1 (今すぐ並列で着手可能)
 
 ### PR 1: <一文で言える目的>
@@ -61,7 +67,7 @@ description: Split a task into a set of small, single-concern PRs that can be im
 2. 記録する分割案に残る PR 項目は既存の葉項目 ID を保ち、本文と note を更新する。Batch の構成が変わったら `tq checklist item move` で親項目または root に移す。merged の PR 項目を残す場合はその checked 状態を保つ
 3. 新しい Batch が複数なら `Batch 1` などの親項目を作り、その下に各 PR 項目を追加する。Batch が 1 つなら親項目を作らず、PR 項目を直接並べる
 4. 古い PR 項目は、記録する分割案に対応せず、その ID を渡した委任も実行中でない場合に削除する。項目に PR が紐付いている場合は、項目の `githubLinkId` と `tq task get <taskId>` の `githubLinks[].id` を対応させて状態を確認し、open の間は項目を残す。実行中の委任や open の PR を新しい案から外す場合は、完了またはキャンセルしてから項目を削除する。`tq checklist item delete <itemId>` は子項目も削除するため、Batch 親は子がすべて削除対象のときだけ削除する
-5. PR 項目の本文は `PR 1: <目的>` とし、note に `変更範囲`、`ゴール`、`依存` を記録する。本文は 1 行にし、note に長い内容を書く
+5. PR 項目の本文は `PR 1: <目的>` とし、note に `変更範囲`、`ゴール`、`依存` と、「全 PR 共通の制約」の写しを `制約` として記録する。本文は 1 行にし、note に長い内容を書く。差し戻しなどで共通の制約が増えたら、未チェックの全 PR 項目の note に同時に反映する。次の委任は note から作るため、反映していない項目の PR で同じ差し戻しが起きる
 6. `tq checklist list <taskId>` で親子関係と内容を確認する。各 PR の葉項目 ID を控え、delegate に対応する ID を渡す。Batch の親項目 ID は渡さない
 
 親項目と PR 項目は `tq checklist item add <checklistId> <content>` で作る。複数 Batch の場合は PR 項目に `--parent <batchItemId>` を付け、単一 Batch では省略する。既存項目は `tq checklist item update` で本文や note を更新し、必要なら `tq checklist item move` で移動する。PR 項目の note は一時ファイルを `--note-file <path>` で渡す。すべての `tq` 呼び出しで `--author <model>` を指定し、長文の受け渡しは `tq` skill に従う。コマンドの引数は `tq checklist item add --help` など、該当する subcommand の `--help` で確認する。
