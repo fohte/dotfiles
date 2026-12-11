@@ -167,8 +167,15 @@ session または worktree の close が拒否されたら、拒否理由と残�
 
 - worktree にプロセスが残っている場合は、何のプロセスかと未保存の変更があるかを調べる。未保存の変更がないと確認したら、そのプログラム自身の終了コマンドで終了する。そのコマンドには、未保存の変更がある場合に終了を拒むものを使う。入力モードによってはキー入力が編集として扱われるため、キー入力を送って終了しない
 - 未保存・未 commit の変更は、変更箇所と変更後の内容を merge 済みの成果と突き合わせ、変更内容がすでに含まれているか確認する。すべて含まれると確認できた場合は、該当箇所を merge 済みの状態に戻し、worktree に差分が残らないことを確認する。含まれない変更は残作業として完了させる
-- 未 merge の commit は `gh pr view <PR> --json state,baseRefName,headRefOid,mergeCommit` で関連 PR の状態、merge 先、head を確認する。`baseRefName` を `gh repo view --json defaultBranchRef -q .defaultBranchRef.name` で取得した default branch 名と照合する。default branch を取得できない場合は、merge 済みとして扱わない。PR の state が `MERGED` で、merge 先が default branch、`headRefOid` が worktree branch の HEAD と一致し、worktree が clean の場合だけ、その branch の commit を merge 済みとして扱う。関連 PR が見つからない場合や、PR の state が `MERGED` 以外 (open / closed)、または前述の条件を満たさない場合は、branch 全体の変更を merge 済みの成果と突き合わせる。squash merge では commit ごとの patch 比較だけで取り込み済みか判定できないため、個別 commit の patch 比較だけを根拠にしない。含まれていない変更は残作業として完了させる
-- close で未 merge worktree の確認が出た場合は、close 側が merge を確認できていない合図とみなす。`--force` で削除確認を迂回しない。PR と worktree を別に調べ、全変更が merge 済みと確認できた場合だけ通常の削除確認に応じる。merge 済みと確認できない変更は残作業として完了させる。完了させずに破棄する場合は、ユーザー判断を要するものとして後続の手順に従う
+- 未 merge の commit は `gh pr view <PR> --json state,baseRefName,headRefOid,mergeCommit` で関連 PR の状態、merge 先、head を確認する。`baseRefName` を `gh repo view --json defaultBranchRef -q .defaultBranchRef.name` で取得した default branch 名と照合する。default branch を取得できない場合は、merge 済みとして扱わない。次の条件をすべて満たす場合だけ、その branch の commit を merge 済みとして扱う:
+    - PR の state が `MERGED`
+    - merge 先が default branch
+    - `headRefOid` が worktree branch の HEAD と一致する
+    - worktree が clean である
+    - 関連 PR が見つからない場合、PR の state が `MERGED` 以外 (`OPEN` / `CLOSED` を含む)、または前述の条件を満たさない場合は、branch 全体の変更を merge 済みの成果と突き合わせる
+    - squash merge では commit ごとの patch 比較だけで取り込み済みか判定できないため、個別 commit の patch 比較だけを根拠にしない
+    - 含まれていない変更は残作業として完了させる
+- close で未 merge worktree の確認が出た場合は、close 側が merge を確認できていない合図とみなし、前項の基準で PR と worktree を調べ直す。削除対象の変更がすべて merge 済みと確認できた場合は、close を TTY から再実行して通常の確認に応じる。merge 済みと確認できない変更は残作業として完了させる。完了させずに破棄する場合は、ユーザー判断を要するものとして後続の手順に従う。`--force` で削除確認を迂回しない
 - 未完了の作業を破棄するかなど、ユーザー判断が要る場合は PM 管理下なら PM に確認し、それ以外はユーザーに確認する。判断が届くまで owner session を `done` にしない。ユーザーが破棄を決めた場合 (PM 管理下なら PM 経由で届いたユーザーの判断) に限り、handoff skill の未 merge worktree の手順に従い、破棄に必要な場合だけ `--force` を付ける
 - 子 session が実行中、入力待ち、または pending task を持つ場合は、子の完了を待ってから close する
 - `--child` が対象を直接の子ではないために拒否した場合は、対象 session の親に close を依頼する
