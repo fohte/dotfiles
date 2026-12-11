@@ -120,13 +120,18 @@ owner に実施中の残作業やユーザー判断・確認待ちがある場�
 実施中の残作業がある間は `complete` しない。今回やらない項目は上記の条件に従って別タスクにするかユーザーに提示する。
 close 後に `tq --author <model> task get <id>` で実際の状態が `completed` になったことを確認する。
 所定の merge コマンドで既に自動 close された child は後処理を繰り返さない。task が `completed` になった後も child session が残っていれば owner が `a agent close --child <session_id>` で閉じる。task が pending の間は child close が拒否されるため、この順序を守る。
-session または worktree の close が拒否されたら、理由と残っている対象を調べ、close を試みた session が原因を取り除いてから `--force` を使わずに close し直す。拒否は片付ける対象が残っている合図なので、`--force` で安全確認を迂回しない。
 
-- worktree にプロセスが残っている場合は、何のプロセスかと未保存の変更があるかを調べる。未保存の変更がなければ、そのプログラム自身の終了コマンドで終了する。入力モードによってはキー入力が編集として扱われるため、終了操作のキー入力を送らない
-- 未保存の変更、未 commit の変更、未 merge の commit は、merge 済みの成果に含まれているかを確認する。含まれている変更は重複として安全に整理し、含まれていないものは残作業として完了させる。未完了の作業を破棄する判断が必要な場合だけ PM 管理下なら PM に、それ以外はユーザーに報告する。破棄が決まった場合は handoff skill の未 merge worktree の手順に従い、破棄に必要なときだけ `--force` を付ける
+### session または worktree の close が拒否された場合
+
+session または worktree の close が拒否されたら、拒否理由と残っている対象を調べ、原因を解消してから `--force` を使わずに close し直す。拒否は片付ける対象が残っている合図なので、`--force` で安全確認を迂回しない。
+
+- worktree にプロセスが残っている場合は、何のプロセスかと未保存の変更があるかを調べる。未保存の変更がないと確認したら、未保存の変更がある場合は終了を拒む、そのプログラム自身の終了コマンドで終了する。入力モードによってはキー入力が編集として扱われるため、キー入力を送って終了しない
+- 未保存・未 commit の変更は、変更箇所と変更後の内容を merge 済みの成果と突き合わせ、変更内容がすでに含まれているか確認する。すべて含まれると確認できた場合は、該当箇所を merge 済みの状態に戻し、worktree に差分が残らないことを確認する。含まれない変更は残作業として完了させる
+- 未 merge の commit は `git cherry <merge-target> <worktree-branch>` で変更内容が merge 済みの履歴に含まれるか判定する。`-` で示された commit を merge target 上へ rebase して重複を除き、`+` で示された commit は残作業として完了させる。rebase 後に未 merge commit と worktree の差分が残っていないことを確認する
+- 未完了の作業を破棄するかなど、ユーザー判断が要る場合は PM 管理下なら PM に確認し、それ以外はユーザーに確認する。判断が届くまで owner session を `done` にしない。ユーザーが破棄を決めた場合 (PM 管理下なら PM 経由で届いたユーザーの判断) に限り、handoff skill の未 merge worktree の手順に従い、破棄に必要な場合だけ `--force` を付ける
 - 子 session が実行中、入力待ち、または pending task を持つ場合は、子の完了を待ってから close する
 - `--child` が対象を直接の子ではないために拒否した場合は、対象 session の親に close を依頼する
-- 上記の手順で拒否理由を安全に解消できない場合や、対象 session の親がなく close を依頼できない場合は、拒否理由、確認した状態、試したことを PM 管理下なら PM に、それ以外はユーザーに報告し、owner session を `done` にしない
+- 対象 session の親がいない場合は `a agent peer adopt <session_id>` で引き取り、その親として close する
 
 child session の後処理後、PM 管理下なら成果コメントへの参照、task の実際の状態、残作業・ユーザー確認待ちの有無、child の結果と後処理を PM に報告する。
 
