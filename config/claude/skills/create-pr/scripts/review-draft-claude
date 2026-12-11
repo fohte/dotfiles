@@ -50,6 +50,7 @@ auth_status_file="$work_dir/claude-auth-status.json"
 events_file="$work_dir/claude-events.jsonl"
 stderr_file="$work_dir/claude-stderr.log"
 mcp_config_file="$work_dir/empty-mcp.json"
+auth_token="${ANTHROPIC_AUTH_TOKEN:-}"
 mkdir -p "$tmp_dir" "$empty_cwd"
 
 clean_env_args=(
@@ -63,6 +64,9 @@ clean_env_args=(
   "LANG=C"
   "LC_ALL=C"
 )
+[[ -z "${ANTHROPIC_BASE_URL:-}" ]] || clean_env_args+=("ANTHROPIC_BASE_URL=$ANTHROPIC_BASE_URL")
+[[ -z "$auth_token" ]] || clean_env_args+=("ANTHROPIC_AUTH_TOKEN=$auth_token")
+[[ -z "${CLAUDE_CODE_PROMPT_CACHE_TTL:-}" ]] || clean_env_args+=("CLAUDE_CODE_PROMPT_CACHE_TTL=$CLAUDE_CODE_PROMPT_CACHE_TTL")
 
 print_sanitized_diagnostics() {
   local log_file="$1"
@@ -76,7 +80,7 @@ print_sanitized_diagnostics() {
       -e 's/(Bearer )[A-Za-z0-9._~+/-]+/\1[REDACTED]/g' \
       -e 's/(sk-ant-)[A-Za-z0-9_-]+/\1[REDACTED]/g' \
       -e 's/([Xx]-[Aa][Pp][Ii]-[Kk]ey:[[:space:]]*)[^[:space:]]+/\1[REDACTED]/g' \
-      -e 's/((ANTHROPIC|CLAUDE_CODE)_[A-Za-z0-9_]+[=:])[[:graph:]]+/\1[REDACTED]/g' \
+      -e 's/((ANTHROPIC|CLAUDE_CODE)_[A-Za-z0-9_]+[=:]).*/\1[REDACTED]/g' \
       -e 's/(([Hh][Tt][Tt][Pp][Ss]?|[Aa][Ll][Ll]|[Nn][Oo])_[Pp][Rr][Oo][Xx][Yy]=)[[:graph:]]+/\1[REDACTED]/g' >&2 || true
 }
 
@@ -146,15 +150,21 @@ print_event_summary() {
 }
 
 if ! "${clean_env_args[@]}" "$claude_path" auth status > "$auth_status_file" 2> "$stderr_file"; then
-  echo "Error: Claude auth status could not be verified in a clean environment." >&2
-  print_sanitized_diagnostics "$stderr_file"
-  exit 3
-fi
-jq -e '.loggedIn == true' \
-  "$auth_status_file" > /dev/null || {
-    echo "Error: Claude draft review requires an active login." >&2
+  if [[ -z "$auth_token" ]]; then
+    echo "Error: Claude auth status could not be verified in a clean environment." >&2
+    print_sanitized_diagnostics "$stderr_file"
     exit 3
-  }
+  fi
+  echo "Warning: Claude auth status could not be verified with the supplied token; continuing." >&2
+  print_sanitized_diagnostics "$stderr_file"
+fi
+if [[ -z "$auth_token" ]]; then
+  jq -e '.loggedIn == true' \
+    "$auth_status_file" > /dev/null || {
+      echo "Error: Claude draft review requires an active login." >&2
+      exit 3
+    }
+fi
 
 printf '{"mcpServers":{}}\n' > "$mcp_config_file"
 settings_json=$(jq -cn '{

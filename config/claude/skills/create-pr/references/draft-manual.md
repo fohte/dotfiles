@@ -69,7 +69,7 @@ steps:
 
 review-draft は開始時の HEAD / base / draft / prompt の hash を記録し、実行中は HEAD / draft / prompt の変化を検出して失敗する。diff は記録した base SHA から作るため、base ref が後で進んでもレビュー結果は捨てない。Codex は tool の実行と `turn.failed` / `error` event を拒否し、event type の許可リストや completed agent message の数・順序は要求しない。Claude は exit 0 かつ result subtype が success、is_error が false、stop_reason が `end_turn` または `stop_sequence` の最終 result だけを採用する。stdout が 1 MiB を超える場合、または設問 1 と 2 の見出しと回答が揃わない場合も失敗する。
 
-Claude helper は OS レベルの network sandbox を設けない。clean env では user home に保存されたログイン状態を使い、環境変数の認証情報は引き継がない。CLI はその認証方式の provider API へネットワーク通信する。managed settings、remote settings cache、user settings による provider と review context への影響は事前検査しない。Linux でも Darwin と同じ init 検査を行う。
+Claude helper は OS レベルの network sandbox を設けない。clean env では user home に保存されたログイン状態を使うが、呼び出し元に空でない `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、`CLAUDE_CODE_PROMPT_CACHE_TTL` があれば `auth status` と review process に引き継ぐ。`ANTHROPIC_AUTH_TOKEN` がある場合は保存済みログインの検査を行わず、`auth status` が失敗しても続行する。CLI はその認証方式の provider API へネットワーク通信する。managed settings、remote settings cache、user settings による provider と review context への影響は事前検査しない。Linux でも Darwin と同じ init 検査を行う。
 
 1. 機械的に判定できるルールをスクリプトで検査する。違反があれば内容を出力して非 0 で終わるので、ファイルを直して exit 0 になるまで繰り返す
 
