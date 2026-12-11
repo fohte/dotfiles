@@ -40,7 +40,7 @@ description: Run the current session as a project manager (PM) that never does h
 
 ユーザー向けの画面や見た目のデザインが必要な task は、対象 repo を担当する designs の designer セッションにも依頼する。技術設計を行う `--kind design` の handoff セッションとは別の役割であり、両方を並行して進めてよい。
 
-依頼手順は [`~/.agents/skills/delegate/references/designer.md`](~/.agents/skills/delegate/references/designer.md) に従う。デザイン依頼と技術設計は並行して進める。PM はデザイン案の選択や canvas の確認をユーザーに尋ねず、design PR の URL を共有せず、merge を依頼する proposal / todo も作らない。案の選択、canvas の確認、design PR の merge 依頼は designer が自身のセッションでユーザーと行う。designer から merge の通知を受けたら `gh pr view <PR_URL> --json state,mergedAt` で状態を確認する。`state` が `MERGED` かつ `mergedAt` が空でない場合に限り、task owner session に `a agent peer notify` で通知し、実装の委任は owner に任せる。コマンドが失敗した場合は原因を解消して再確認し、未 merge を確認した場合は owner に通知せず designer から merge の通知を待つ。
+依頼手順は [`~/.agents/skills/delegate/references/designer.md`](~/.agents/skills/delegate/references/designer.md) に従う。デザイン依頼と技術設計は並行して進める。PM は `designer.md` に定める merge 確認後の分担に従い、task owner session へ merge を通知して実装の委任を owner に任せる。
 
 `--kind design` は担当 repo の調査・技術設計を行う handoff worker の指定であり、designer を識別する値ではない。designs の designer は `work_type=designer` と `label=designer <owner>/<repo>` で識別し、依頼は `a agent peer notify` で送る。
 

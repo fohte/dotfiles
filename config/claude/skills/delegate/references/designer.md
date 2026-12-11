@@ -52,6 +52,6 @@ designs にある app の画面に出る要素を 1 つでも変えるなら「�
     EOF
     ````
 
-4. designer は案の選択、canvas の確認、design PR の merge 依頼を自身のセッションでユーザーと行う。merge 依頼が必要なら designer 自身が `a agent todo add` で todo を作る。依頼元はユーザーに案の選択や canvas の確認を尋ねず、design PR の URL を共有せず、merge を依頼する proposal / todo も作らない。designer は design PR を作成したら URL を依頼元へ `a agent peer notify` で知らせ、merge されたらその旨をもう一度知らせる。デザイン確定は PR の作成やレビュー完了ではなく merge とする。merge 通知を受けたら `gh pr view <PR_URL> --json state,mergedAt` を実行し、`state` が `MERGED` かつ `mergedAt` が空でないことを確認してから実装を委任する。コマンドが失敗した場合は原因を解消して再確認し、成功応答で未 merge と確認した場合は委任せず designer から merge の通知を待つ。
+4. designer は案の選択、canvas の確認、design PR の merge 依頼を自身のセッションでユーザーと行う。merge 依頼が必要なら designer 自身が `a agent todo add` で todo を作る。依頼元はユーザーに案の選択や canvas の確認を尋ねず、design PR の URL を共有せず、merge を依頼する proposal / todo も作らない。designer は design PR を作成したら URL を依頼元へ `a agent peer notify` で知らせ、merge されたらその旨をもう一度知らせる。デザイン確定は PR の作成やレビュー完了ではなく merge とする。merge 通知を受けたら `gh pr view <PR_URL> --json state,mergedAt` を実行し、`state` が `MERGED` かつ `mergedAt` が空でないことを確認する。依頼元が PM の場合は task owner session に `a agent peer notify` で伝え、実装の委任は owner に任せる。それ以外の場合は依頼元が実装を委任する。コマンドが失敗した場合は原因を解消して再確認し、未 merge と確認した場合は実装を委任せず designer から merge の通知を待つ。
 
 `--kind design` は担当 repo の調査・技術設計を行う handoff worker の指定であり、designer を識別する値ではない。designs の designer は `work_type=designer` と `label=designer <owner>/<repo>` で識別し、依頼は `a agent peer notify` で送る。
