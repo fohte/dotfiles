@@ -172,10 +172,8 @@ session または worktree の close が拒否されたら、拒否理由と残�
     - merge 先が default branch
     - `headRefOid` が worktree branch の HEAD と一致する
     - worktree が clean である
-    - 関連 PR が見つからない場合、PR の state が `MERGED` 以外 (`OPEN` / `CLOSED` を含む)、または前述の条件を満たさない場合は、branch 全体の変更を merge 済みの成果と突き合わせる
-    - squash merge では commit ごとの patch 比較だけで取り込み済みか判定できないため、個別 commit の patch 比較だけを根拠にしない
-    - 含まれていない変更は残作業として完了させる
-- close で未 merge worktree の確認が出た場合は、close 側が merge を確認できていない合図とみなし、前項の基準で PR と worktree を調べ直す。削除対象の変更がすべて merge 済みと確認できた場合は、close を TTY から再実行して通常の確認に応じる。merge 済みと確認できない変更は残作業として完了させる。完了させずに破棄する場合は、ユーザー判断を要するものとして後続の手順に従う。`--force` で削除確認を迂回しない
+      関連 PR が見つからない場合、PR の state が `MERGED` 以外 (`OPEN` / `CLOSED` を含む)、または前述の条件を満たさない場合は、branch 全体の変更を merge 済みの成果と突き合わせる。squash merge では commit ごとの patch 比較だけで取り込み済みか判定できないため、個別 commit の patch 比較だけを根拠にしない。含まれていない変更は残作業として完了させる
+- close で未 merge worktree の確認が出た場合は、`--force` を使わず、PR の state、merge 先、head、worktree の状態を調べる。close 側の判定と調査結果が食い違う場合は、その結果を添えて PM 管理下なら PM に、それ以外はユーザーに報告する。close の拒否を解消するまで owner session を `done` にしない
 - 未完了の作業を破棄するかなど、ユーザー判断が要る場合は PM 管理下なら PM に確認し、それ以外はユーザーに確認する。判断が届くまで owner session を `done` にしない。ユーザーが破棄を決めた場合 (PM 管理下なら PM 経由で届いたユーザーの判断) に限り、handoff skill の未 merge worktree の手順に従い、破棄に必要な場合だけ `--force` を付ける
 - 子 session が実行中、入力待ち、または pending task を持つ場合は、子の完了を待ってから close する
 - `--child` が対象を直接の子ではないために拒否した場合は、対象 session の親に close を依頼する
