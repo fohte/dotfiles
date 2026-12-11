@@ -165,7 +165,7 @@ page が不要な作業では、完了コメントだけで成果が分かるよ
 
 session または worktree の close が拒否されたら、拒否理由と残っている対象を調べ、原因を解消してから `--force` を使わずに close し直す。拒否は片付ける対象が残っている合図なので、`--force` で安全確認を迂回しない。
 
-- worktree にプロセスが残っている場合は、何のプロセスかと未保存の変更があるかを調べる。未保存の変更がないと確認したら、そのプログラム自身の終了コマンドで終了する。そのコマンドには、未保存の変更がある場合に終了を拒むものを使う。入力モードによってはキー入力が編集として扱われるため、キー入力を送って終了しない
+- worktree にプロセスが残っている場合は、何のプロセスかと未保存の変更があるかを調べる。未保存の変更がないと確認したら、そのプログラム自身の終了コマンドで終了する。そのコマンドには、未保存の変更がある場合に終了を拒むものを使う。入力モードによってはキー入力が編集として扱われるため、キー入力を送って終了しない。キー入力を使わずに終了コマンドを届ける手段がない場合は、何のプロセスかと未保存の変更の有無を添えて、PM 管理下なら PM に、それ以外はユーザーに報告し、対応が済むまで owner session を `done` にしない
 - 未保存・未 commit の変更は、変更箇所と変更後の内容を merge 済みの成果と突き合わせ、変更内容がすでに含まれているか確認する。すべて含まれると確認できた場合は、該当箇所を merge 済みの状態に戻し、worktree に差分が残らないことを確認する。含まれない変更は残作業として完了させる
 - 未 merge の commit は `gh pr view <PR> --json state,baseRefName,headRefOid,mergeCommit` で関連 PR の状態、merge 先、head を確認する。`baseRefName` を `gh repo view --json defaultBranchRef -q .defaultBranchRef.name` で取得した default branch 名と照合する。default branch を取得できない場合は、merge 済みとして扱わない。次の条件をすべて満たす場合だけ、その branch の commit を merge 済みとして扱う:
     - PR の state が `MERGED`
@@ -178,6 +178,6 @@ session または worktree の close が拒否されたら、拒否理由と残�
 - merge 済みの成果に含まれていない変更は残作業として完了させる
 - close で未 merge worktree の確認が出た場合は、`--force` を使わず、PR の state、merge 先、head、worktree の状態を調べる。全変更が merge 済みと確認できた場合は close 側の判定と食い違うため、調査結果を添えて PM 管理下なら PM に、それ以外はユーザーに報告する。merge 済みと確認できない変更は残作業として完了させ、破棄が必要なら後続のユーザー判断の手順に従う。解消するまで owner session を `done` にしない
 - 未完了の作業を破棄するかなど、ユーザー判断が要る場合は PM 管理下なら PM に確認し、それ以外はユーザーに確認する。判断が届くまで owner session を `done` にしない。ユーザーが破棄を決めた場合 (PM 管理下なら PM 経由で届いたユーザーの判断) に限り、handoff skill の未 merge worktree の手順に従い、破棄に必要な場合だけ `--force` を付ける
-- 子 session が実行中、入力待ち、または pending task を持つ場合は、子の完了を待ってから close する
+- 子 session が実行中、入力待ち、pending task を持つ、または未送信 draft がある場合は、子の完了を待ってから close する
 - `--child` が対象を直接の子ではないために拒否した場合は、対象 session の親に close を依頼する
 - 対象 session の親がいない場合は `a agent peer adopt <session_id>` で引き取り、その親として close する
