@@ -53,8 +53,23 @@ if [[ "${ARMYKNIFE_MERGED:-false}" != "true" ]]; then
 fi
 
 hook_dir="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=ci-guidance.bash disable=SC1091
+source "$hook_dir/ci-guidance.bash"
 # shellcheck source=with-mkdir-lock.bash disable=SC1091
 source "$hook_dir/with-mkdir-lock.bash"
+ci_guidance_state=""
+
+resolve_ci_guidance() {
+  local origin_url
+  local repo_name
+
+  ci_guidance_state=enabled
+  if origin_url="$(git -C "$repo_root" remote get-url origin 2>&1)" &&
+    repo_name="$(gh repo view "$origin_url" --json nameWithOwner -q .nameWithOwner 2>&1)" &&
+    repo_has_no_github_actions_workflows "$repo_name"; then
+    ci_guidance_state=disabled
+  fi
+}
 
 git_common_dir="$(git -C "$repo_root" rev-parse --git-common-dir)" || exit 0
 if [[ "$git_common_dir" != /* ]]; then
@@ -209,14 +224,14 @@ check_worktree_conflicts() {
 This message was sent automatically by an armyknife hook. It was not requested by a human or the delegating session.
 
 Branch: $branch_name
-Base: $base_ref
-
-While the default branch CI is failing, do not merge any PR except one that fixes that CI. Resume merges only after confirming that the default branch CI is passing.
-
-If the default branch CI fails after a merge, the session handling the merge should find its automatically created alert/ci task by searching the failed run URL with tq --author <model> task search \"<run URL>\" --status todo. If the task has not appeared yet, search again after about a minute. Comment with the cause, the fixing PR (or evidence for a flaky or transient failure), and a later successful run. Check the task's completion condition and close it with tq --author <model> task complete <id> --reason completed. Close tasks for the same cause with tq --author <model> task complete <id> --reason duplicate --duplicate-of <resolved-task-id>. Other recipients should leave task comments and closure to the session handling the merge.
-
-The branch conflicts with the base. Run the sync-base-branch skill to resolve the conflict.
-</armyknife-post-worktree-delete>"
+Base: $base_ref"
+    if [[ -z "$ci_guidance_state" ]]; then
+      resolve_ci_guidance
+    fi
+    if [[ "$ci_guidance_state" == enabled ]]; then
+      message+=$'\n\nWhile the default branch CI is failing, do not merge any PR except one that fixes that CI. Resume merges only after confirming that the default branch CI is passing.\n\nIf the default branch CI fails after a merge, the session handling the merge should find its automatically created alert/ci task by searching the failed run URL with tq --author <model> task search "<run URL>" --status todo. If the task has not appeared yet, search again after about a minute. Comment with the cause, the fixing PR (or evidence for a flaky or transient failure), and a later successful run. Check the task\'s completion condition and close it with tq --author <model> task complete <id> --reason completed. Close tasks for the same cause with tq --author <model> task complete <id> --reason duplicate --duplicate-of <resolved-task-id>. Other recipients should leave task comments and closure to the session handling the merge.'
+    fi
+    message+=$'\n\nThe branch conflicts with the base. Run the sync-base-branch skill to resolve the conflict.\n</armyknife-post-worktree-delete>'
     if ! a agent peer notify --message "$message" "$session_id"; then
       with_mkdir_lock "$state_lock" rollback_notification \
         "$state_file" "$notification_id" "$conflict_key" "$previous_key" > /dev/null 2>&1 || true
