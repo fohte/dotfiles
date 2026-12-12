@@ -98,6 +98,22 @@ rules:
       - allow: 'nlx lefthook validate'
 
   # tmux (read-only)
+  # Sending keys can leave unintended input in an agent's prompt. A tmux command
+  # chain can append this write to an otherwise allowed read-only command.
+  - deny: 'tmux * send-keys|send|send-k* *'
+    message: 'Blocked because sending keys to a tmux pane can leave unintended input in an agent prompt.'
+    fix_suggestion: 'Use `a agent peer notify ...` to contact an agent, `kill <PID>` to stop a process, or ask the user to operate other panes.'
+    tests:
+      - deny: 'tmux send-keys -t %1 Escape :q! Enter'
+      - deny: 'tmux send -t %1 x'
+      - deny: 'tmux send-k -t %1 x'
+      - deny: 'tmux -L socket send-keys -t %1 x'
+      - deny: 'tmux -S /tmp/tmux.sock send-k -t %1 x'
+      - deny: 'tmux display -p x \; send-keys -t %1 x'
+      - deny: 'echo ok && tmux send-keys -t %1 x'
+      - allow: 'tmux display -p "#{pane_id}"'
+      - allow: 'tmux capture-pane -p'
+      - allow: 'a agent peer notify --message x abc'
   - allow: 'tmux -V'
   - allow: 'tmux capture-pane *'
   - allow: 'tmux display|display-message *'
