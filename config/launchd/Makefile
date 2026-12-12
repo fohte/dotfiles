@@ -1,9 +1,7 @@
 .PHONY: all clean
 
 BASE_PLISTS := com.fohte.codex-app-server.plist com.fohte.codex-app-server-reloader.plist com.fohte.skk-watcher.plist com.fohte.disk-sweep.plist com.fohte.agent-watch-web.plist
-PLISTS := $(BASE_PLISTS)
-
-all: $(PLISTS)
+all: $(BASE_PLISTS)
 
 # launchd plist XML doesn't expand $HOME or resolve commands through a login shell.
 com.fohte.codex-app-server.plist: com.fohte.codex-app-server.plist.in
