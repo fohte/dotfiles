@@ -2,7 +2,7 @@
 
 1. **track-in-tq skill を使う。** 上記の tq タスクを `tq link <id>` でこのセッションに紐付ける。新しいタスクは作らない (既に存在する)
 2. **調査する。** 原因が未特定なら root cause を特定するまで、現状の実装がどうなっているかを自分で調べる。ここは自己完結してよい
-3. **設計の判断を仕分ける。** ゴールが明確なら、仕様の詳細 (UI の見た目や操作、最初にどこまで作るか、処理の共通化など) は自分で決め、理由を PR 本文の Design decisions に残す。人間の承認を待つと、そのぶん作業が止まり、読み直しのトークンも増えるため。次のどれかに当たる論点だけを、watch-web のカードでユーザーに出す。選んでもらう論点は `a agent proposal add` で出し、判断材料はカードの説明と pros / cons に収める。手で確かめてもらう論点は `a agent todo add` で出す。crit や HTML の資料は、最後の `repo.vibe` の項目を除き、ユーザーが見たいと言ったときだけ plz-explain-with-crit skill で作る。判断 1 つのために資料を読ませると、答えるまでの手間が増えるため。ユーザーの回答や approve を待って止まるときは `a agent status set wait "<repo.name> tq #<n> の <論点> への回答を待つ"` を設定する。PM はこの `agent_status` で判断待ちを知る
+3. **設計の判断を仕分ける。** ゴールが明確なら、対象 repo に designer がいるかを [`~/.agents/skills/delegate/references/designer.md`](~/.agents/skills/delegate/references/designer.md) の「対象 repo の判定」で確認する。designer がいない repo では、仕様の詳細 (UI の見た目や操作、最初にどこまで作るか、処理の共通化など) は自分で決め、理由を PR 本文の Design decisions に残す。designer がいる repo では、画面に出るものの見た目や文言を owner 自身で決めず、設計と並行して `designer.md` の「designer への依頼」に従って designer に依頼する。デザインが merge されるまでは、その画面を変える PR を委任しない。それ以外の仕様の詳細 (UI の操作、最初にどこまで作るか、処理の共通化など) は自分で決め、理由を PR 本文の Design decisions に残す。人間の承認を待つと、そのぶん作業が止まり、読み直しのトークンも増えるため。次のどれかに当たる論点だけを、watch-web のカードでユーザーに出す。選んでもらう論点は `a agent proposal add` で出し、判断材料はカードの説明と pros / cons に収める。手で確かめてもらう論点は `a agent todo add` で出す。crit や HTML の資料は、最後の `repo.vibe` の項目を除き、ユーザーが見たいと言ったときだけ plz-explain-with-crit skill で作る。判断 1 つのために資料を読ませると、答えるまでの手間が増えるため。ユーザーの回答や approve を待って止まるときは `a agent status set wait "<repo.name> tq #<n> の <論点> への回答を待つ"` を設定する。PM はこの `agent_status` で判断待ちを知る
     - 権限やセキュリティの範囲を変える
     - お金や個人アカウントが絡む (有料サービスの契約、アカウントやトークンの扱い)
     - ユーザーが過去に下した決定を覆す
