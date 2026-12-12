@@ -4,11 +4,8 @@ import {
   AUTO_COMPACT_RATIO,
   readTotalTokens,
 } from './hooks/lib/transcript-usage.ts'
-import {
-  getRateLimitStateDir,
-  getRole,
-  recordRateLimitSnapshot,
-} from './rate-limit-metrics.ts'
+import { readFileSync, realpathSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 
 interface SessionData {
   model: {
@@ -18,7 +15,6 @@ interface SessionData {
     current_dir: string
   }
   transcript_path?: string
-  session_id?: string
   cwd?: string
   version?: string
   rate_limits?: {
@@ -37,6 +33,22 @@ interface SessionData {
 interface RateLimitWindow {
   used_percentage?: number
   resets_at?: number // Unix epoch seconds
+}
+
+function getRole(): string | null {
+  try {
+    const scriptPath = realpathSync(import.meta.path)
+    const dotfilesDir = resolve(dirname(scriptPath), '..', '..')
+    const content = readFileSync(join(dotfilesDir, '.role'), 'utf8')
+    for (const line of content.split('\n')) {
+      const trimmed = line.trim()
+      if (!trimmed || trimmed.startsWith('#')) continue
+      return trimmed.split(/\s+/)[0] || null
+    }
+  } catch {
+    return null
+  }
+  return null
 }
 
 function formatTokens(tokens: number): string {
@@ -262,18 +274,6 @@ async function main() {
 
   process.stdout.write(parts.join(' | '))
   await recordUsage(input)
-
-  if (role === 'private' && data.session_id && data.rate_limits) {
-    const stateDir = getRateLimitStateDir()
-    try {
-      await recordRateLimitSnapshot(stateDir, data.session_id, data.rate_limits)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.error(
-        `Could not record Claude rate limits: ${message.replace(/\s+/g, ' ').slice(0, 500)}`,
-      )
-    }
-  }
 }
 
 main().catch(console.error)

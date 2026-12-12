@@ -1,13 +1,7 @@
 .PHONY: all clean
 
 BASE_PLISTS := com.fohte.codex-app-server.plist com.fohte.codex-app-server-reloader.plist com.fohte.skk-watcher.plist com.fohte.disk-sweep.plist com.fohte.agent-watch-web.plist
-PRIVATE_PLISTS := com.fohte.claude-rate-limits.plist
-MACHINE_ROLE := $(shell ../bin/dot-role get name)
-
 PLISTS := $(BASE_PLISTS)
-ifeq ($(MACHINE_ROLE),private)
-PLISTS += $(PRIVATE_PLISTS)
-endif
 
 all: $(PLISTS)
 
@@ -44,14 +38,5 @@ com.fohte.disk-sweep.plist: com.fohte.disk-sweep.plist.in
 com.fohte.agent-watch-web.plist: com.fohte.agent-watch-web.plist.in
 	@sed -e 's|__HOME__|$(HOME)|g' -e 's|__LAUNCHD_DIR__|$(CURDIR)|g' $< > $@.tmp && mv $@.tmp $@
 
-ifeq ($(MACHINE_ROLE),private)
-com.fohte.claude-rate-limits.plist: com.fohte.claude-rate-limits.plist.in
-	@bun=$$(command -v bun) && test -n "$$bun" || { echo "bun not found in PATH" >&2; exit 1; }; \
-	sed -e 's|__HOME__|$(HOME)|g' \
-	    -e "s|__BUN__|$$bun|g" \
-	    -e 's|__LAUNCHD_DIR__|$(CURDIR)|g' \
-	    $< > $@.tmp && mv $@.tmp $@
-endif
-
 clean:
-	rm -f $(BASE_PLISTS) $(PRIVATE_PLISTS)
+	rm -f $(BASE_PLISTS)
