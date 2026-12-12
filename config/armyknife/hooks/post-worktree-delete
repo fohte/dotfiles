@@ -61,11 +61,13 @@ include_ci_guidance=true
 ci_guidance_checked=false
 
 ci_guidance_enabled() {
+  local origin_url
   local repo_name
 
   if [[ "$ci_guidance_checked" != true ]]; then
     ci_guidance_checked=true
-    if repo_name="$(github_repo_from_origin "$repo_root")" &&
+    if origin_url="$(git -C "$repo_root" remote get-url origin 2>&1)" &&
+      repo_name="$(gh repo view "$origin_url" --json nameWithOwner -q .nameWithOwner 2>&1)" &&
       repo_has_no_github_actions_workflows "$repo_name"; then
       include_ci_guidance=false
     fi
