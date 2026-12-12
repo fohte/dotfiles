@@ -164,7 +164,6 @@ if match_tag claude; then
   # so change the band visibility by editing the repo file instead.
   sym config/claude/ponytail-band ~/.claude/.ponytail-band
   sym config/claude/statusline.ts ~/.claude/statusline.ts
-  sym config/claude/rate-limit-metrics.ts ~/.claude/rate-limit-metrics.ts
   sym config/claude/hooks ~/.claude/hooks
   sym config/claude/rules ~/.claude/rules
 fi
@@ -289,13 +288,9 @@ if match_tag launchd && is_macos; then
     log-exec mv -f "$launchd_state.tmp" "$launchd_state"
   }
 
-  if match_role private; then
-    launchd_names+=(com.fohte.claude-rate-limits)
-    log-exec mkdir -m 700 -p "$HOME/.local/state/claude-rate-limits"
-  fi
-
   # Removing the reloader from launchd_names alone leaves previously deployed jobs loaded.
   launchd_remove_job com.fohte.agent-watch-web-reloader
+  launchd_remove_job com.fohte.claude-rate-limits
 
   # One-time cleanup for the decommissioned headroom-proxy job. Removing it
   # from the loop below stops re-bootstrapping it, but a machine that already
