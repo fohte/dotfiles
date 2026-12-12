@@ -52,25 +52,27 @@ if [[ "${ARMYKNIFE_MERGED:-false}" != "true" ]]; then
   exit 0
 fi
 
-include_ci_guidance=true
-origin_url="$(git -C "$repo_root" remote get-url origin 2>&1)" || origin_url=""
-case "$origin_url" in
-  git@github.com:*) repo_name="${origin_url#git@github.com:}" ;;
-  https://github.com/*) repo_name="${origin_url#https://github.com/}" ;;
-  ssh://git@github.com/*) repo_name="${origin_url#ssh://git@github.com/}" ;;
-  *) repo_name="" ;;
-esac
-repo_name="${repo_name%.git}"
-if [[ "$repo_name" =~ ^[^/]+/[^/]+$ ]] &&
-  workflow_count="$(gh api "repos/$repo_name/actions/workflows" --jq .total_count 2>&1)" &&
-  [[ "$workflow_count" =~ ^[0-9]+$ ]] &&
-  ((workflow_count == 0)); then
-  include_ci_guidance=false
-fi
-
 hook_dir="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=ci-guidance.bash disable=SC1091
+source "$hook_dir/ci-guidance.bash"
 # shellcheck source=with-mkdir-lock.bash disable=SC1091
 source "$hook_dir/with-mkdir-lock.bash"
+include_ci_guidance=true
+ci_guidance_checked=false
+
+ci_guidance_enabled() {
+  local repo_name
+
+  if [[ "$ci_guidance_checked" != true ]]; then
+    ci_guidance_checked=true
+    if repo_name="$(github_repo_from_origin "$repo_root")" &&
+      repo_has_no_github_actions_workflows "$repo_name"; then
+      include_ci_guidance=false
+    fi
+  fi
+
+  [[ "$include_ci_guidance" == true ]]
+}
 
 git_common_dir="$(git -C "$repo_root" rev-parse --git-common-dir)" || exit 0
 if [[ "$git_common_dir" != /* ]]; then
@@ -226,7 +228,7 @@ This message was sent automatically by an armyknife hook. It was not requested b
 
 Branch: $branch_name
 Base: $base_ref"
-    if [[ "$include_ci_guidance" == true ]]; then
+    if ci_guidance_enabled; then
       message+=$'\n\nWhile the default branch CI is failing, do not merge any PR except one that fixes that CI. Resume merges only after confirming that the default branch CI is passing.\n\nIf the default branch CI fails after a merge, the session handling the merge should find its automatically created alert/ci task by searching the failed run URL with tq --author <model> task search "<run URL>" --status todo. If the task has not appeared yet, search again after about a minute. Comment with the cause, the fixing PR (or evidence for a flaky or transient failure), and a later successful run. Check the task\'s completion condition and close it with tq --author <model> task complete <id> --reason completed. Close tasks for the same cause with tq --author <model> task complete <id> --reason duplicate --duplicate-of <resolved-task-id>. Other recipients should leave task comments and closure to the session handling the merge.'
     fi
     message+=$'\n\nThe branch conflicts with the base. Run the sync-base-branch skill to resolve the conflict.\n</armyknife-post-worktree-delete>'

@@ -6,10 +6,12 @@ if [[ -z "${ARMYKNIFE_SESSION_ID:-}" && -z "${CODEX_SESSION_ID:-}" ]]; then
   exit 0
 fi
 
+hook_dir="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=ci-guidance.bash disable=SC1091
+source "$hook_dir/ci-guidance.bash"
+
 if [[ -n "${ARMYKNIFE_PR_OWNER:-}" && -n "${ARMYKNIFE_PR_REPO:-}" ]] &&
-  workflow_count="$(gh api "repos/$ARMYKNIFE_PR_OWNER/$ARMYKNIFE_PR_REPO/actions/workflows" --jq .total_count 2>&1)" &&
-  [[ "$workflow_count" =~ ^[0-9]+$ ]] &&
-  ((workflow_count == 0)); then
+  repo_has_no_github_actions_workflows "$ARMYKNIFE_PR_OWNER/$ARMYKNIFE_PR_REPO"; then
   exit 0
 fi
 
