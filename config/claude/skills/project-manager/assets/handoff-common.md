@@ -2,7 +2,12 @@
 
 1. **track-in-tq skill を使う。** 上記の tq タスクを `tq link <id>` でこのセッションに紐付ける。新しいタスクは作らない (既に存在する)
 2. **調査する。** 原因が未特定なら root cause を特定するまで、現状の実装がどうなっているかを自分で調べる。ここは自己完結してよい
-3. **設計の判断を仕分ける。** ゴールが明確なら、対象 repo に designer がいるかを [`~/.agents/skills/delegate/references/designer.md`](~/.agents/skills/delegate/references/designer.md) の「対象 repo の判定」で確認する。designer がいない repo では、仕様の詳細 (UI の見た目や操作、最初にどこまで作るか、処理の共通化など) は自分で決め、理由を PR 本文の Design decisions に残す。designer がいる repo では、画面に出るものの見た目や文言を owner 自身で決めず、設計と並行して `designer.md` の「designer への依頼」に従って designer に依頼する。デザインが merge されるまでは、その画面を変える PR を委任しない。それ以外の仕様の詳細 (UI の操作、最初にどこまで作るか、処理の共通化など) は自分で決め、理由を PR 本文の Design decisions に残す。人間の承認を待つと、そのぶん作業が止まり、読み直しのトークンも増えるため。次のどれかに当たる論点だけを、watch-web のカードでユーザーに出す。選んでもらう論点は `a agent proposal add` で出し、判断材料はカードの説明と pros / cons に収める。手で確かめてもらう論点は `a agent todo add` で出す。crit や HTML の資料は、最後の `repo.vibe` の項目を除き、ユーザーが見たいと言ったときだけ plz-explain-with-crit skill で作る。判断 1 つのために資料を読ませると、答えるまでの手間が増えるため。ユーザーの回答や approve を待って止まるときは `a agent status set wait "<repo.name> tq #<n> の <論点> への回答を待つ"` を設定する。PM はこの `agent_status` で判断待ちを知る
+3. **設計の判断を仕分ける。** ゴールが明確なら、対象 repo に designer がいるかを [`~/.agents/skills/delegate/references/designer.md`](~/.agents/skills/delegate/references/designer.md) の「対象 repo の判定」で確認する。
+
+    - designer がいない repo では、仕様の詳細 (UI の見た目や操作、最初にどこまで作るか、処理の共通化など) は自分で決める。
+    - designer がいる repo では、画面に出るものの見た目や文言を owner 自身で決めず、設計と並行して `designer.md` の「designer への依頼」に従い designer に依頼する。それ以外の仕様詳細は自分で決める。画面に出るものの判定と画面を変える PR の委任可否は、同 reference の「画面に出るものの判定」「画面が変わる場合」に従う。画面の変更後の表示が artboard に描かれていない場合は、デザインが merge されるまでその PR を委任しない。
+
+    自分で決めた仕様の理由は PR 本文の Design decisions に残す。人間の承認を待つと、そのぶん作業が止まり、読み直しのトークンも増えるため。次のどれかに当たる論点だけを、watch-web のカードでユーザーに出す。選んでもらう論点は `a agent proposal add` で出し、判断材料はカードの説明と pros / cons に収める。手で確かめてもらう論点は `a agent todo add` で出す。crit や HTML の資料は、最後の `repo.vibe` の項目を除き、ユーザーが見たいと言ったときだけ plz-explain-with-crit skill で作る。判断 1 つのために資料を読ませると、答えるまでの手間が増えるため。ユーザーの回答や approve を待って止まるときは `a agent status set wait "<repo.name> tq #<n> の <論点> への回答を待つ"` を設定する。PM はこの `agent_status` で判断待ちを知る
     - 権限やセキュリティの範囲を変える
     - お金や個人アカウントが絡む (有料サービスの契約、アカウントやトークンの扱い)
     - ユーザーが過去に下した決定を覆す
@@ -10,6 +15,7 @@
     - ユーザーが手で確かめないと決まらない (実機での操作感など)
     - handoff やタスクに、ユーザーが決めると書いてある
     - 実装先リポジトリで `a config get repo.vibe` が `true` を返さない。この場合は今までどおり、設計全体と、手順 4 で PR 分割をする場合はその分割案を、crit で approve してもらってから実装に入る
+
 4. **PR 分割と記録。** 実装先リポジトリの `repo.direct_commit` が `true` でないなら、split-into-prs skill で PR 分割を決め、handoff の「担当タスク」に記載した ID の「実装」チェックリストへ記録する。手順 3 でユーザーに出す論点が無ければ、分割は承認を待たずに記録する。読者向け資料が必要なら、track-in-tq skill の「何をどこに書くか」に従って tq page にまとめる。task description には書かない
    担当 task 内の作業を tq の子 task に分けない。分け方は track-in-tq skill の基準に従う
 5. **実装が必要なら delegate skill で委任する。** 自分で実装しない。委任してよいのは原因が特定でき、手順 3 でユーザーに出した論点が決まってからである。1 委任 = 1 PR。PR 分割に従い、最初の 1 PR だけ委任して、残りは前の PR が merge されてから改めて委任する
