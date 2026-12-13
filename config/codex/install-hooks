@@ -32,8 +32,10 @@ fi
 # which would record Codex sessions as Claude Code. `|| true` is needed because
 # the config/bin/tq wrapper can exit non-zero (e.g. locked 1Password vault)
 # before reaching the CLI's own never-fail guarantee.
-# Keep the legacy armyknife commands: Codex keys hook trust by command hash, so
-# changing a command requires users to trust the hook again in `/hooks`.
+#
+# The armyknife entries keep the legacy `a agent hook <event>` form, which armyknife
+# still accepts. Codex stores `trusted_hash` per hook position, so changing these
+# commands stops the hooks until they are trusted again in `/hooks`.
 entries=$'PreToolUse\t^apply_patch$\t~/.claude/hooks/default-branch-edit-guard
 PreToolUse\t^apply_patch$\t~/.claude/hooks/ponytail-comment-guard
 PreToolUse\t^spawn_agent$\t~/.claude/hooks/agent-guard
