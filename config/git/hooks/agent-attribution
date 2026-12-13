@@ -14,7 +14,7 @@ esac
 
 case "$hook_name" in
   prepare-commit-msg)
-    if ! a agent attribution "$hook_name" "$hook_argument"; then
+    if ! a agent hook attribution "$hook_name" "$hook_argument"; then
       printf 'Attribution enrichment failed; continuing the Git operation.\n' >&2
     fi
     exit 0

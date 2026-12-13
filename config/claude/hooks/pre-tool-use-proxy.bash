@@ -15,7 +15,7 @@
 input=$(cat)
 
 # Keep the one-time retry approval for arbitration with this tool's guards.
-armyknife_output=$(~/.claude/hooks/run-with-timeout 10 a agent hook pre-tool-use <<< "$input")
+armyknife_output=$(~/.claude/hooks/run-with-timeout 10 a agent hook event pre-tool-use <<< "$input")
 armyknife_status=$?
 if [ "$armyknife_status" -eq 124 ]; then
   echo "armyknife pre-tool-use hook timed out after 10 seconds; continuing without its allow decision." >&2

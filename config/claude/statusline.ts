@@ -194,7 +194,7 @@ function formatRateLimit(
 
 async function recordUsage(input: string): Promise<void> {
   try {
-    const subprocess = Bun.spawn(['a', 'agent', 'usage', 'record'], {
+    const subprocess = Bun.spawn(['a', 'agent', 'hook', 'usage', 'record'], {
       stdin: 'pipe',
       stdout: 'ignore',
       stderr: 'ignore',
