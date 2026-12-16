@@ -19,7 +19,6 @@ base reviewer (常に起動する):
 | reviewer        | 担当観点                                                       |
 | --------------- | -------------------------------------------------------------- |
 | behavior        | 1 正しさ / 2 セキュリティ / 4 並行性 / 5 エラーハンドリング    |
-| performance     | 3 パフォーマンス                                               |
 | structure       | 6 互換性 / 8 保守性 / 9 テスト容易性 / 12 リファクタリング機会 |
 | convention      | 7 可観測性 / 10 ドキュメント整合性 / 11 プロジェクト規約遵守   |
 | test-philosophy | テストの有無 / テストの書き方                                  |
@@ -28,12 +27,15 @@ conditional reviewer (`reviewers.yaml` の trigger に一致する diff での�
 
 | reviewer         | 担当                                      |
 | ---------------- | ----------------------------------------- |
+| performance      | 3 パフォーマンス                          |
 | comment          | 追加・変更されたコメントの質              |
 | lint-suppression | suppress directive と ignore 設定の正当性 |
 | db-schema        | DB スキーマ設計                           |
 | gha-security     | GitHub Actions workflow のセキュリティ    |
 | readme           | README / docs                             |
 | japanese-writing | 日本語文書                                |
+
+`performance` の起動条件は `reviewers.yaml` に従う。未起動の場合、統合レポートでは観点 3 を `⚠️ N/A` とし、差分が文書のみのため対象外であることを記す。
 
 意図的に重複させている境界は、その両側の reference に明記してある (例: `convention.md` の観点 10 と `comment.md`)。
 明記が無い担当外の観点には踏み込まない。

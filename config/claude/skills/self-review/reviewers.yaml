@@ -30,7 +30,10 @@ reviewers:
       - self-review/references/behavior.md
 
   performance:
-    always: true
+    trigger:
+      kind: paths
+      pattern: '.'
+      exclude: '\.(md|mdx|markdown|rst|adoc|txt)$'
     definition: self-review-performance.md
     references:
       - self-review/references/_common.md
