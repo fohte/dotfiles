@@ -17,7 +17,7 @@ commit range のレビューでは、現在の branch に記録された review 
 
 - **指摘に対応したあと、同じ差分をレビューし直さない。** 対応で差分が変われば新しい指摘が出るので、繰り返すと終わらない
 - **reviewer の retry は 1 回まで。** 初回 result が欠落または無効なら、その reviewer の全 evaluation を retry 対象にします。retry 後も有効な結果がない evaluation を未評価として報告し、診断 JSON の `backend_stderr_tail` があればその内容を原因として添えます。有効な部分結果がある場合はその完了済み evaluation を保持し、retry が失敗しても未完了の evaluation だけを未評価として報告します。同じ差分で 2 回続けて reviewer run が失敗するなら、差分が reviewer のコンテキストに収まらない場合 (`Prompt is too long`) を含め、起動し直しても結果は変わらない
-- **reviewer が 1 つも結果を返さなかったら、12 観点すべてを `⚠️ 未評価` にし、Summary の件数の代わりにレビュー不能だったことと原因を書く。** 指摘 0 件と同じ出力にすると、呼び出し元がレビュー済みとして先に進む
+- **reviewer が 1 つも結果を返さなかったら、起動対象 reviewer の担当観点を `⚠️ 未評価` にし、Summary の件数の代わりにレビュー不能だったことと原因を書く。** performance が起動対象外なら観点 3 は `⚠️ N/A` のままにする。指摘 0 件と同じ出力にすると、呼び出し元がレビュー済みとして先に進む
 
 ## Backend execution
 
@@ -120,8 +120,8 @@ findings は schema 上 reviewer 単位の配列です。初回 result の実施
 
 retry 後も欠けている evaluation を未評価として報告し、必須 reviewer 全員の全 evaluation に有効な結果が揃うまで呼び出し元の `commit` / `push` / `PR` workflow を止める。
 
-通し番号を持つ観点の評価を番号順に並べ、番号を持たない base reviewer (test-philosophy) の評価をその後へ、起動した conditional reviewer の評価をさらにその後へ追加する。
-未起動の conditional reviewer は出力しない。
+通し番号を持つ 12 観点を番号順に出力する。performance の評価が manifest に無い場合は観点 3 を `⚠️ N/A` とし、差分が文書のみのため対象外であることを記す。番号を持たない base reviewer (test-philosophy) の評価をその後へ、起動した conditional reviewer のうち番号を持たない評価をさらにその後へ追加する。
+未起動の conditional reviewer は出力しない。ただし performance が未起動なら、固定の観点 3 を `⚠️ N/A` として出力する。
 
 ### Dedup ルール
 
@@ -139,12 +139,14 @@ retry 後も欠けている evaluation を未評価として報告し、必須 r
 
 ### 1. 観点別評価
 
-base reviewer の観点を全件出力し、各項目に以下のいずれかを付ける:
+通し番号を持つ 12 観点をすべて出力し、各項目に以下のいずれかを付ける:
 
 - `✅`: 壊れる可能性を検討した上で問題なし
 - `⚠️ N/A`: この diff に構造上関係しない。理由を 1 行で付ける
 - `⚠️ 未評価`: retry 後も未実施・部分実施と確認された evaluation。有効な結果が一度も返らなかった reviewer は全 evaluation が該当する
 - `🔴` / `🟡`: 指摘あり。複数ある場合は最重要 marker と総件数を併記する
+
+performance の評価が manifest に無い場合、観点 3 は `⚠️ N/A` とし、差分が文書のみのため performance reviewer の対象外であることを記す。起動した performance reviewer の評価は観点 3 に含め、conditional reviewer の追記では重複させない。
 
 ```text
 ## 観点別評価
@@ -166,7 +168,7 @@ base reviewer の観点を全件出力し、各項目に以下のいずれかを
 - テストの書き方: <marker> <summary>
 ```
 
-起動した conditional reviewer の評価は manifest / result の reviewer 順で続ける。
+起動した conditional reviewer のうち番号を持たない評価は manifest / result の reviewer 順で続ける。
 
 ### 2. 指摘詳細
 
