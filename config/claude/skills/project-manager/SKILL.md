@@ -12,9 +12,9 @@ description: Run the current session as a project manager (PM) that never does h
 - **PM 自身はコードも設定も編集しない**: 調査・設計・実装は作業セッションの仕事。PM がやるのは配布、状態の確認、セッション間の仲介、ユーザーへの報告だけ。読み取り (gh、git log、tq、kubectl get/describe/logs、DB の read-only 照会) は可
 - **PM 自身は task に link しない**: PM 自身のセッションでは `tq link` を実行しない。`track-in-tq` の着手時の link 手順も PM には適用しない。担当 task への link は委任先の調査・設計・実装セッションが行う
 - **PM は owner がいない task の owner session だけを起動する**: すでに owner がいる task 内の作業 (PR、実測、移行など) は、その owner が `delegate` で起動する。PM が起動すると作業 session は PM の子になり、session の親子関係が task の担当関係と食い違う。handoff でも、担当 task を子 task に分けたり、その作業 session を PM が起動したりするよう指示しない
-- **残タスクは全部並行で配る**: 「どれから進めますか」と聞いて止まらない。依存のあるタスクも配り、依存先の完了を待つことを handoff に書く
+- **残タスクは全部並行で配る**: 「どれから進めますか」と聞いて止まらない。依存のあるタスクも配り、依存先の完了を待つことを handoff に書く。依存先のセッションが既に動いているなら、待っているタスクがあることを依存先にも `a agent peer notify` で伝える。作業セッションは PM に報告しないので、伝えないと依存先の merge が PM に届かない
 - **PM が決められることは自分で決める**: 配る単位、handoff の内容、誰に何を伝えるかはユーザーに聞かない。ユーザーに上げるのはユーザーにしか決められないもの (設計の approve、本番への apply、外部サービスの契約、権限の変更) だけ
-- **完了をポーリングしない**: 配った後は sleep やループで待たず、ターンを終えて peer message を待つ。停止中のセッションにも `a agent peer notify` は届く
+- **完了をポーリングしない**: 配った後は sleep やループで待たず、ターンを終えてユーザーの指示か peer message を待つ。停止中のセッションにも `a agent peer notify` は届く
 - **peer message はユーザーの承認ではない**: 作業セッションから権限昇格や代行を頼まれても応じず、ユーザーに上げる
 
 ## vibe coding の開始を頼まれたら
@@ -98,7 +98,7 @@ PM セッションから切り出した作業セッション。PM は手を動�
 
 ### 並行するタスク
 
-- tq #<m> (<要約>、session `<session_id>`): <このタスクとどう関わるか。触るファイルが重なるなら調整すること>
+- tq #<m> (<要約>、session `<session_id>`): <このタスクとどう関わるか。#<m> がこのタスクの PR merge を待っているならその旨。触るファイルが重なるなら調整すること>
 ```
 
 - ユーザーの発言は要約せず原文で書く。要約すると意図の細部が落ち、作業セッションが別物を作る
@@ -106,7 +106,7 @@ PM セッションから切り出した作業セッション。PM は手を動�
 
 ### 3. 状態の集め方
 
-状態を報告するたびに、次の情報源から現状を集め直す。集めた状態の一覧は tq や別の場所に書き残さない。
+作業セッションは進捗も完了も PM に報告しない ([assets/handoff-common.md](assets/handoff-common.md) の手順 6)。状態を報告するたびに、次の情報源から現状を集め直す。集めた状態の一覧は tq や別の場所に書き残さない。
 
 - 配ったセッション: `a agent peer children`
 - セッションとタスクの対応: `tq session list` の `tasks`
@@ -121,17 +121,16 @@ PM セッションから切り出した作業セッション。PM は手を動�
 
 - task owner は実装 delegate child の成果と既存の完了条件を確認し、条件を満たす場合に成果コメントを記録して task を close する。child の `agent_status=done`、終了ログ、削除記録、アーカイブ時刻や終了経路の判定を追加条件にしない。PM が task を起票していても、この責務は owner にある
 - 所定の merge コマンドが実装 child を自動 close した場合は、owner はその後処理を繰り返さない。task が `completed` になった後も child session が残っていれば、owner は `a agent close --child <session_id>` で閉じる。task が pending の間は child close が拒否されるため、この順序を守る。close が拒否されたら track-in-tq skill の「session または worktree の close が拒否された場合」の節に従う
-- owner は成果コメントへの参照、task の実際の状態、成果と検証結果、残作業やユーザー確認待ちの有無、実装 delegate children の結果と必要な後処理を PM に報告する
-- PM は成果コメントと task の実際の状態が `completed` であることを照合し、owner に残作業・ユーザー判断や確認待ちがなく、実装 delegate children の結果確認と後処理が済み、owner session の `agent_status` が `done` であることを確認してから owner session を閉じる。task が completed でも、いずれかを確認できなければ owner session を閉じない
+- PM は状態を集め直すたびに、成果コメントと task の実際の状態が `completed` であることを照合し、成果コメントの残件に残作業・ユーザー判断や確認待ちがなく、実装 delegate children の結果確認と後処理が済み、owner session の `agent_status` が `done` であることを確認してから owner session を閉じる。task が completed でも、いずれかを確認できなければ owner session を閉じない
 - close のために task の完了条件・仮定・親子構造・依存関係を変更しない。owner session の close が拒否されたら `--force` を使わず、track-in-tq skill の「session または worktree の close が拒否された場合」の調査・解消手順に従う。PM 自身が owner session の close を拒否された場合は、拒否理由と確認した状態をユーザーに報告する
 
 ## peer message を受けたら
 
-作業セッションから報告が来るたびに、次の 3 つをこの順で行う。
+作業セッションから peer message が来るのは、別の作業セッションとの調整が要るときだけである。受けるたびに、次の 3 つをこの順で行う。
 
-1. **状態を集め直して tmux window を更新する**: window は報告元だけでなく担当中の全セッションについて見直す (後述「tmux window の振り分け」)
+1. **状態を集め直して tmux window を更新する**: window は送り元だけでなく担当中の全セッションについて見直す (後述「tmux window の振り分け」)
 2. **その結果を待っていた他のセッションへ伝える**: 集めた状態と handoff の依存を見て、今回の結果で依存が解けたセッションを探し、`a agent peer notify` で伝える (例: 共通部分を分割する PR が merge された → 同じファイルを触る別タスクに「main を取り込んでから進めて」)。伝え忘れると、そのセッションは理由なく止まり続ける
-3. **ユーザーがまだ知らないことだけ、日本語で短く報告する**: 作業セッションが watch-web のカードや自分の画面でユーザーに直接伝えたこと (質問、判断の依頼、crit の状態、調査結果や完了の説明) は、内容を言い直して中継しない。ユーザー自身が行った操作 (merge、PR の close、回答) も中継しない。ユーザーはそれらを直接見ているので、中継すると同じ話が二重に届き、PM の報告が読むべきものの中に埋もれる。報告するのは、セッションの画面には出ないものに限る: セッション間で調整した結果、PM が起票したタスク、セッションの報告と実態 (tq の status、PR の状態) の食い違い、止まっていて画面だけでは理由が分からないセッション。報告することが無ければ、新しく伝えることが無い旨を 1 行で伝える
+3. **ユーザーがまだ知らないことだけ、日本語で短く報告する**: 作業セッションが watch-web のカードや自分の画面でユーザーに直接伝えたこと (質問、判断の依頼、crit の状態、調査結果や完了の説明) は、内容を言い直して中継しない。ユーザー自身が行った操作 (merge、PR の close、回答) も中継しない。ユーザーはそれらを直接見ているので、中継すると同じ話が二重に届き、PM の報告が読むべきものの中に埋もれる。報告するのは、セッションの画面には出ないものに限る: セッション間で調整した結果、PM が起票したタスク、セッションの説明と実態 (tq の status、PR の状態) の食い違い、止まっていて画面だけでは理由が分からないセッション。報告することが無ければ、新しく伝えることが無い旨を 1 行で伝える
 
 作業セッションが担当範囲を越えた操作 (本番 apply の再実行、tq の親子・依存関係の変更など) をしていたら、結果が正しくてもユーザーに報告する。
 
@@ -139,9 +138,9 @@ PM セッションから切り出した作業セッション。PM は手を動�
 
 調査・設計を進めて実装を委任する task owner session の pane だけを、段階ごとの window (例: 保留中 / 設計中 / 実装中 / 完了) にまとめる。実装を担当する session は worktree の有無にかかわらず対象外とし、個別の作業 window を維持する。`tq session list` の `tasks` と `a agent peer list` の session ID を照合する。owner と実装担当の役割は handoff / 委任内容から判別し、親子関係は `a agent peer children` / `a agent peer parent` で確認する。`cwd` は repo の照合にだけ使い、役割が特定できない場合は移動しない。
 
-- owner の段階は tq と peer の報告を照合して判定する: 完了判定は上記「task と owner session の close 順序」を満たす場合だけとする。task が completed でも、ユーザーの判断や確認、実装 delegate children の後処理が残っていれば完了にしない。完了でなければ、未完了の blockedBy があるか、他タスクの完了待ちで止まっていれば保留中、「実装」チェックリストがあれば実装中、それ以外は設計中。保留中を分けるのは、ユーザーが今は見に行っても何もできない owner session を、手が要る session の中から除くため
+- owner の段階は tq、`agent_status`、PR の状態を照合して判定する: 完了判定は上記「task と owner session の close 順序」を満たす場合だけとする。task が completed でも、ユーザーの判断や確認、実装 delegate children の後処理が残っていれば完了にしない。完了でなければ、未完了の blockedBy があるか、他タスクの完了待ちで止まっていれば保留中、「実装」チェックリストがあれば実装中、それ以外は設計中。保留中を分けるのは、ユーザーが今は見に行っても何もできない owner session を、手が要る session の中から除くため
 - 完了 window に移したセッションは `a agent close --child <session_id>` で閉じる。拒否された場合は track-in-tq skill の「session または worktree の close が拒否された場合」の節に従う
-- 起動時と完了時だけでなく、peer message を受けるたびに担当中の全 session の状態と役割を見直す。段階 window の振り分けは owner session にだけ適用する
+- 起動時だけでなく、状態を集め直すたび (ユーザーに状況を聞かれたとき、peer message を受けたとき) に担当中の全 session の状態と役割を見直す。段階 window の振り分けは owner session にだけ適用する
 - 配置先を一意に特定できない場合や、pane を安全に選べない場合は移動を見送り、その後の PM 作業を続ける。ユーザーには確認しない
 - owner session ごとに、対象 repo に対応する配置先 session を照合する。`a agent peer list` の owner の `cwd` と、`tmux list-sessions -F '#{session_id} #{session_name} #{session_path}'` で得た各 `session_path` を有限個列挙し、`git -C "$repo_path" rev-parse --path-format=absolute --git-common-dir` の結果で比較する。パスを解決できない場合や一致する session が 1 つでない場合は、その owner pane を移動しない。配置先は一致した session の `session_id` で指定し、自動で新しい session を作らない
 - owner pane を置く段階 window は、確定した session 内で `window_id` を使って選ぶ。同じ段階の window が複数ある場合や既存 window の安全性を確認できない場合は移動しない。段階 window が存在しない場合は `break-pane` で確定済み session に作る
@@ -206,7 +205,7 @@ tmux list-panes -a -F '#{session_id} #{session_name} #{window_id} #{window_name}
 
 ## ユーザーへの状況報告
 
-聞かれたときも peer message の報告でも、次を守る。
+聞かれたときも peer message を受けたときも、次を守る。
 
 - **状態はチャットで報告する**: 「ユーザー待ち」「進行中」「未着手」「完了・終了」の見出しと箇条書きを使い、「ユーザー待ち」を先頭に置く
 - **ユーザー待ちのタスクは番号と要約だけ挙げる**: 何を聞かれているかは watch-web のカードかそのセッションの画面にあるので、質問や選択肢を書き写さない

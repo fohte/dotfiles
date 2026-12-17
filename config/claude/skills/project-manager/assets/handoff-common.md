@@ -22,7 +22,7 @@
     - 委任先の engine、model、reasoning effort は通常は選択中 profile の `delegate` type 設定を使う。ユーザーがいずれかを明示した場合だけ、対応する launcher flag で値を渡す。1 回の起動のために profile の全体選択を書き換えない
     - **delegate launcher に `--tq-task-id` で上記タスクの ID を必ず渡す。** 渡さないと委任先の PR がどのタスクにも載らない
     - PR 分割の実装チェックリストがある場合は、委任する PR に対応する葉項目 ID を delegate launcher の `--tq-checklist-item-id` に渡す。Batch 親の ID は使わない
-6. **ユーザーが見ていない節目だけ引き継ぎ元 (PM セッション) に報告する。** 報告するのは、PR が merge されたとき、範囲が変わったとき、止まったとき、終わったとき。手順 3 で自分で決めた判断も、PR 本文に残るので報告しない。判断待ちになった、回答をもらった、crit を開き直した、approve された、のようにユーザーが watch-web やセッションの画面で見ている出来事は報告しない。PM がそれをユーザーに中継し、同じ通知が二重に届いてトークンと費用の無駄になるため。判断待ちは手順 3 の `agent_status` で PM に伝わる。`a agent peer parent | jq -r '.[0].session_id // empty'` で ID を取り、`a agent peer notify --message "<要約 + 成果物のパスや PR URL>" <session_id>` で送る。全文は貼らない
+6. **PM (引き継ぎ元) には報告しない。** 進捗、範囲の変更、停止、完了は、このセッションの画面や watch-web でユーザーと直接やりとりする。PM は状態を tq、`agent_status`、PR から集めるので、報告すると PM がユーザーへ中継し、同じ話が二重に届く。PM に送ってよいのは、別の作業セッションとの調整が要るときだけ (例: handoff の「並行するタスク」がこのタスクの PR merge を待っていて、その PR が merge された)。`a agent peer parent | jq -r '.[0].session_id // empty'` で ID を取り、`a agent peer notify --message "<要約 + PR URL など>" <session_id>` で送る。全文は貼らない
 
 ## 検証
 
@@ -34,8 +34,7 @@
 - このセッションが担当 task の owner である。task を起票した PM は成果コメントや task close を代行しない
 - owner は実装 delegate child の成果と track-in-tq skill の既存完了条件を確認し、条件を満たす場合に成果コメントを記録して task を close する。child の `agent_status=done`、終了ログ、削除記録、アーカイブ時刻や終了経路の判定を追加条件にしない。成果コメントには成果物 (PR または commit)、検証結果、残件の扱いを含める。実施中の残作業があれば task を close しない
 - 所定の merge コマンドが実装 child を自動 close した場合は、owner はその後処理を繰り返さない。task の実際の状態が `completed` になった後も child session が残っていれば、owner は `a agent close --child <session_id>` で閉じる。task が pending の間は child close が拒否されるため、この順序を守る。close が拒否されたら track-in-tq skill の「session または worktree の close が拒否された場合」の節に従う
-- owner はコメントへの参照、task の実際の状態、残作業・ユーザー確認待ちの有無、実装 delegate children の結果と必要な後処理を PM に報告する
-- PM は報告と tq の実状態が `completed` であることを確認し、残作業やユーザー判断・確認待ちがなく、children の後処理が済み、owner session が `done` の場合だけ owner session を閉じる。条件を確認できなければ task と owner session を閉じない
+- PM は成果コメントと tq の実状態が `completed` であることを確認し、残作業やユーザー判断・確認待ちがなく、children の後処理が済み、owner session が `done` の場合だけ owner session を閉じる。条件を確認できなければ task と owner session を閉じない
 - close のために完了条件・仮定・tq の親子構造・依存関係を変更しない。session close が拒否された場合は `--force` で回避せず、track-in-tq skill の「session または worktree の close が拒否された場合」の節に従う
 
 ## 全体の文脈
