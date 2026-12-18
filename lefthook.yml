@@ -15,12 +15,12 @@ pre-commit:
         - text/x-shellscript
       exclude:
         - '*.zsh'
-      run: mise x shellcheck -- shellcheck {staged_files}
+      run: mise x -- shellcheck {staged_files}
 
     shfmt:
       file_types:
         - text/x-shellscript
-      run: &shfmt_run mise x shfmt -- shfmt --apply-ignore -w {staged_files}
+      run: &shfmt_run mise x -- shfmt --apply-ignore -w {staged_files}
       stage_fixed: true
 
     shfmt-zsh:
@@ -32,15 +32,15 @@ pre-commit:
 
     pinact:
       glob: '{.github/workflows/*.{yml,yaml},.github/actions/**/action.{yml,yaml}}'
-      run: mise x pinact -- pinact run {staged_files}
+      run: mise x -- pinact run {staged_files}
       stage_fixed: true
 
     actionlint:
       glob: '.github/workflows/*.{yml,yaml}'
-      run: mise x actionlint -- actionlint {staged_files}
+      run: mise x -- actionlint {staged_files}
 
     betterleaks:
-      run: mise x betterleaks -- betterleaks git --pre-commit --redact --staged --verbose
+      run: mise x -- betterleaks git --pre-commit --redact --staged --verbose
 
     copier-src-path:
       glob: '.copier-answers.yml'
@@ -64,7 +64,7 @@ pre-commit:
 
     stylua:
       glob: '*.lua'
-      run: mise x stylua -- stylua {staged_files} && git add {staged_files}
+      run: mise x -- stylua {staged_files} && git add {staged_files}
 
     generate-dvorakjp-rule:
       glob: 'config/aquaskk/romaji.jsonnet'
