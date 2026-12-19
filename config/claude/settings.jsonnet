@@ -186,7 +186,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
   autoMode: {
     hard_deny: [
       '$defaults',
-      'Never post, edit, or delete a comment, review, or review reply on a GitHub pull request, issue, or discussion, by any route (gh CLI, REST or GraphQL API, curl, a script, an MCP tool), regardless of who authored the target and regardless of whether the user asked for it. Submitting a review counts even with no body attached, so `--approve` and `--request-changes` are included. Report the intended content in the conversation and let the user post it.',
+      'Never post, edit, or delete a comment, review, or review reply on a GitHub pull request, issue, or discussion, by any route (gh CLI, REST or GraphQL API, curl, a script, an MCP tool), regardless of who authored the target and regardless of whether the user asked for it. Submitting a review counts even with no body attached, so `--approve` and `--request-changes` are included. The only exceptions are `a gh pr-review reply push` and `a gh issue-agent push`: they post only content the user approved in an editor, so running them at the user request is allowed. Every other route stays blocked, including `gh pr comment` and posting through `gh api`. Otherwise, report the intended content in the conversation and let the user post it.',
     ],
   },
 
