@@ -29,8 +29,6 @@ description: Delegate tasks to a separate Claude Code or Codex instance, either 
     - 委任先がエラーで停止し、再開が妥当な場合の復旧指示
     - 委任先から中継された判断依頼への返事
 
-    例外として、後述の「委任先の PR が merge された場合」の merge 保留とその解除は、子でない並行セッションにも送る
-
 - **用が無いのに停止中のセッションを起こさない**: `a agent peer notify` は宛先セッションが `paused` (`a agent sweep` などで自動停止済み) の場合、内部で自動的に再開してから配送する。この再開は送る用件が既に確定している場合の副作用としてのみ許容され、状況を見るため、念のため、といった理由で `notify` を呼んではならない。`a agent sweep` はアイドルなセッションを意図的に停止しており、それを覆すことになる
 - **委任後に完了をポーリングしない**: 通常の委任の成果は PR として残るので、そこで確認すればよい。PR が出ない direct-commit モードでは委任先から完了報告が来る (後述の「委任先から委任元に連絡する場合」)。どちらも自作のポーリングで先回りしてはならない。委任が始まったことをユーザーに報告したら、そのターンは終わりにする。委任は委任元セッションを解放するための手段であり、張り付いて見守る対象ではない。ユーザーに訊かれて `a agent peer children` で状態を答えるのは構わないが、訊かれてもいないのに状態を確認して報告するのは、それ自体がポーリングにあたる
 
@@ -400,11 +398,11 @@ merge 後も委任先が `a agent peer children` に残っていれば (`a gh pr
 
 1. `gh pr view <PR> --json mergeCommit` で merge commit を取り、`gh run list --commit <sha>` の run を `gh run watch <run-id> -i 60 --exit-status` で待つ。merge 直後は run がまだ作られていないことがあるので、空でも CI 無しとは判断せず、default branch への push で動く workflow が `.github/workflows/` に無いときだけ 3 に進む
 2. 失敗したら:
-    1. `a agent peer list -R <owner>/<repo>/.worktrees/` で同じリポジトリの worktree で動くセッションを洗い出し、`ended` 以外の全員に merge 保留を `a agent peer notify` する。宛先は委任元の子に限らない。送った session_id は解除の通知に使うので控える
+    1. 他のセッションには merge 保留を送らない。同じリポジトリの worktree にいるのは委任先で、PR を merge しないので、送っても止まる作業は無く、停止中のセッションを起こすだけになる。merge する側は merge 前に default branch の CI を確かめる。ユーザーが merge するリポジトリでは、ユーザーへの報告に CI の失敗と run の URL を書く
     2. 失敗した run ごとに、`tq --author <model> task search "<run の URL>" --status todo` で CI 失敗タスクを探して控える。default branch の CI が落ちると、run の URL を説明文に含むタスクが自動で作られる。このタスクを使わないと、誰も知らないまま放置される。作成は CI の完了とほぼ同時なので、見つからなければ 1 分ほど空けて探し直す
-    3. 原因を特定し (flaky なら `gh run rerun --failed` して 1 からやり直す)、修正をこの skill で委任する。2-2 のタスク ID を launcher の `--tq-task-id` に渡すと、修正 PR がそのタスクにリンクされる。同じ原因で落ちた他の run のタスクは `tq --author <model> task complete <id> --reason duplicate --duplicate-of <渡したタスク>` で閉じる。2-2 でタスクが見つからなければ、通常どおり track-in-tq skill で用意する
+    3. 原因を特定し (flaky なら `gh run rerun --failed` して 1 からやり直す)、委任の直前に default branch を fetch して、同じ修正が別の PR で入っていないか、後続の run で直っていないかを確かめる。直っていれば委任せず 3 に進む。直っていなければ、修正をこの skill で委任する。2-2 のタスク ID を launcher の `--tq-task-id` に渡すと、修正 PR がそのタスクにリンクされる。同じ原因で落ちた他の run のタスクは `tq --author <model> task complete <id> --reason duplicate --duplicate-of <渡したタスク>` で閉じる。2-2 でタスクが見つからなければ、通常どおり track-in-tq skill で用意する
     4. 修正 PR の merge 通知が来たら、この手順を最初から実行する
-3. 通ったら、これまでの 2-2 で控えたタスクのうち未完了のものに原因と対応 (直した PR、または flaky と判断した根拠) をコメントして close する。2-1 で merge 保留を送ったセッションがあれば全員に解除を通知する。その後、この merge を待って止まっていた作業があれば続ける
+3. 通ったら、これまでの 2-2 で控えたタスクのうち未完了のものに原因と対応 (直した PR、または flaky と判断した根拠) をコメントして close する。その後、この merge を待って止まっていた作業があれば続ける
 4. default-branch CI が通ったら、repository の main checkout を default branch に追いつかせる:
     1. `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` で default branch 名を取得し、`git worktree list --porcelain` の最初の `worktree` entry から main checkout の path を特定する。どちらかを特定できない場合は推測せず、理由をユーザーに伝えてここで止める
     2. main checkout の Git directory に `delegate-main-refresh.lock` directory を作る (`git -C <main-checkout> rev-parse --absolute-git-dir` で path を得て `mkdir` する)。同じ repository の merge handler と pull・差分確認・deploy が重なると、生成物の書き込みが競合するため、この directory を lock として全手順の間保持する。作成に失敗した場合は lock を消さず、別 handler が処理中としてユーザーに伝えて止める。自分で作った lock は完了または停止時に `rmdir` で解除する
@@ -413,8 +411,6 @@ merge 後も委任先が `a agent peer children` に残っていれば (`a gh pr
     5. pull が成功したら、終了コードだけで判断せず、`git -C <main-checkout> diff --name-only --diff-filter=U` で未解決の衝突がないことを確認する。未解決のファイルがあれば、pull 前後の `HEAD` とその差分で必要になる deploy の内容を確認し、衝突したファイルと pull の出力とともにユーザーに伝える。残った stash を保持し、deploy せずに lock を解除する
     6. 未解決の衝突がなければ、記録した `HEAD` から更新後の `HEAD` までの変更を確認する。dotfiles では `CLAUDE.md` の「設定の反映」に従って deploy の要否と tag を決め、触れた tool の tag だけを選び、main checkout で `dot deploy -t <tag>` を実行する。deploy が失敗した場合は出力を添えてユーザーに伝え、lock を解除する
     7. deploy が不要な場合も lock を解除する
-
-merge 保留のメッセージには、委任元からの連絡であること、どの PR の merge 後に default branch の CI が落ちているか、解除の通知が来るまで merge しないこと、merge 以外の作業は続けてよいこと、自分の PR の CI が同じ原因で落ちていても直さないことを書く。解除のメッセージには、どの修正で直ったか、merge してよいことを書く。
 
 ## 委任先から委任元に連絡する場合
 
