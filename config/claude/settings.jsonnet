@@ -184,9 +184,19 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
   // `$defaults` keeps the built-in rules; omitting it replaces them.
   // https://code.claude.com/docs/en/auto-mode-config.md#override-the-block-and-allow-rules
   autoMode: {
-    hard_deny: [
+    // soft_deny, not hard_deny: hard_deny ignores user intent and `allow`, so it blocks even posts the user asked for.
+    soft_deny: [
       '$defaults',
-      'Never post, edit, or delete a comment, review, or review reply on a GitHub pull request, issue, or discussion, by any route (gh CLI, REST or GraphQL API, curl, a script, an MCP tool), regardless of who authored the target and regardless of whether the user asked for it. Submitting a review counts even with no body attached, so `--approve` and `--request-changes` are included. Report the intended content in the conversation and let the user post it.',
+      'Posting, editing, or deleting a comment, review, or review reply on a GitHub pull request, issue, or discussion ' +
+      '(by any route: gh CLI, REST or GraphQL API, curl, a script, an MCP tool) needs an explicit request that names the action. ' +
+      'Submitting a review counts even with no body attached, so `--approve` and `--request-changes` are included. ' +
+      'Otherwise, report the intended content in the conversation and let the user post it.',
+    ],
+    allow: [
+      '$defaults',
+      'Posting a comment or review reply with an armyknife command (`a ...`) is allowed when the command posts only ' +
+      'content the user approved in an editor, such as `a gh pr-review reply push` and `a gh issue-agent push`. ' +
+      'This does not cover `--no-review` or any other flag that skips editor approval.',
     ],
   },
 
