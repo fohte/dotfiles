@@ -172,10 +172,11 @@ if ! yq -o=json '.' "$task_file" |
   jq -es '
     length == 1 and
     (.[0] | type == "object" and
-      ((keys - ["purpose", "investigated", "links", "goal", "additionalContext"]) | length == 0) and
+      ((keys - ["purpose", "investigated", "from", "links", "goal", "additionalContext"]) | length == 0) and
       (.purpose | type == "string" and test("\\S")) and
       (.goal | type == "string" and test("\\S")) and
       ((has("investigated") | not) or (.investigated | type == "string")) and
+      ((has("from") | not) or (.from | type == "array" and all(.[]; type == "string" and test("\\S")))) and
       ((has("links") | not) or (.links | type == "array" and all(.[]; type == "string" and test("\\S")))) and
       ((has("additionalContext") | not) or (.additionalContext | type == "string")))
   ' > /dev/null; then

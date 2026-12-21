@@ -1,5 +1,6 @@
 {{- $task := ds "task" -}}
 {{- $investigated := index $task "investigated" -}}
+{{- $from := index $task "from" -}}
 {{- $links := index $task "links" -}}
 {{- $additionalContext := index $task "additionalContext" -}}
 
@@ -14,9 +15,18 @@
 
 {{ strings.TrimSpace $investigated }}
 {{- end }}
+{{- if $from }}
+
+### 起点
+
+{{- range $from }}
+
+- {{ . }}
+    {{- end }}
+    {{- end }}
 {{- if $links }}
 
-### 参考リンク
+### 関連リンク
 
 {{- range $links }}
 

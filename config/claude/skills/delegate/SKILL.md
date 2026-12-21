@@ -245,7 +245,8 @@ dir=$(mktemp -d "$AGENT_TMPDIR/delegate.XXXXXX")
 | ------------------- | ---- | --------------------------------------- | --------------------------------------------- |
 | `purpose`           | 必須 | 背景 > 目的・モチベーション             | あり (`branch.<name>.x-purpose` の値そのもの) |
 | `investigated`      | 任意 | 背景 > 調査済みの内容                   | なし                                          |
-| `links`             | 任意 | 背景 > 参考リンク (URL ごとに 1 bullet) | なし                                          |
+| `from`              | 任意 | 背景 > 起点 (URL ごとに 1 bullet)       | なし                                          |
+| `links`             | 任意 | 背景 > 関連リンク (URL ごとに 1 bullet) | なし                                          |
 | `goal`              | 必須 | ゴール                                  | なし                                          |
 | `additionalContext` | 任意 | 現状                                    | なし                                          |
 
@@ -258,8 +259,11 @@ investigated: | # 任意: すでに調査済み・判明している内容
     `report export` はローカルパスしか返さない (src/export.rs:88)。
     アップロード API は既にある。
 
-links: # 任意: 関連する issue/PR/doc の URL 一覧
+from: # 任意: この PR が直接対応する issue/PR の URL 一覧
     - https://github.com/example/reporter/issues/210
+
+links: # 任意: 起点以外で参考になる issue/PR/doc の URL 一覧
+    - https://github.com/example/reporter/pull/198
 
 goal: | # 必須: 完了状態の定義
     `report export --share` で共有 URL が標準出力に出る。
@@ -277,7 +281,9 @@ additionalContext: | # 任意: 上記に当てはまらない文脈の catch-all
 - **commit/PR 作成の完了条件は task.yaml に書かない**: 締めくくりの「`/commit` skill で commit し、`/create-pr` skill で PR を作成するところまで完了させること。」(direct-commit モードでは「`/commit` skill で commit し、push するところまで完了させること。PR は作成しない。」) は `render-task` が markdown の末尾に常に付与する固定文であり、task.yaml 側に書く・省略する・変更するという判断は発生しない。「commit 不要」「PR 不要」のような独自判断を `goal` に書き加えることも禁止
 - **根拠を含める**: `investigated` に書く調査結果や判断、前提 (承認済みの commit、ある module の利用者など) には、その根拠 (確かめたコマンドと出力、ログ、コード箇所、エラーメッセージ、ドキュメント URL など) を添える。コマンドがあれば、委任先が同じコマンドで前提が古くなっていないか確かめられる
 - **伝聞を検証済みの事実として書かない**: `investigated` に書いてよいのは自分で確かめた事実に限る。コード中のコメント、Issue や PR の本文、過去の調査メモなど既存の記述を根拠に使う場合は、裏を取ってから書くか、取れていないなら「〜と書かれているが未検証」と出所と検証状況を明示する。委任先はそこに書かれたことを前提として実装し、誤った前提はコード中のコメントや PR description として成果物に定着してしまう。既存の記述が誤診であることは珍しくなく、特に「直せない」「〜が原因」と断定している記述ほど検証する価値が高い
-- **`links` に URL を貼る**: Issue / PR / ドキュメントなど、参考にしたものは URL を `links` に列挙する。特に親 Issue や関連 PR は必須
+- **起点は `from` に、それ以外は `links` に分けて書く**: 委任先は `from` の URL だけを PR の `from:` に書く。前例 PR や周辺の issue を起点と同じ欄に並べると、委任先は起点と見分けられず、PR の `from:` に紛れ込む
+    - `from`: この PR が直接対応する issue/PR。きっかけが会話だけで URL がない場合は省略する
+    - `links`: 全体をまとめる親 Issue、前例 PR、関連 issue、ドキュメントなど、起点ではないが参考になる URL
 - **パスは実在を確認する**: task.yaml にファイルパスやディレクトリパスを含める場合、そのパスが委任先から実際にアクセスできることを事前に確認する。特に worktree 内で作業している場合、本体リポジトリのパスと worktree のパスは異なるため注意する。テンプレートやスキルの指示にあるパスをそのまま使わず、実際の cwd やファイルの所在を確認すること
 
 ### 良い例
@@ -294,8 +300,9 @@ investigated: |
     (根拠: redis-cli TTL session:xxx の結果)。
     最近の JWT からセッション認証への移行 (PR #142) でデフォルト値のフォールバックが
     追加され、config の値を上書きしている可能性が高い。
-links:
+from:
     - https://github.com/example/repo/issues/210
+links:
     - https://github.com/example/repo/pull/142
 goal: |
     セッションタイムアウトが config/auth.json の設定値 (30 分) どおりに動作する。
