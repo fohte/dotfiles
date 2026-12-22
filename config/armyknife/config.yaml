@@ -172,6 +172,9 @@ repos:
   fohte/github_exporter:
     # Maintained and published from this fork without upstream contributions.
     standalone_fork: true
+  fohte/mf-dashboard:
+    # Insights use streamText only in this fork, whose main branch supplies the home-k8s image.
+    standalone_fork: true
   fohte/runok:
     # External contributors require human review before merging.
     vibe: false
