@@ -115,6 +115,13 @@ In the regular flow, run `a gh pr-review reply review <pr-number>` **in backgrou
 
 **In the regular flow, STOP and wait for the background command to complete.** Do NOT proceed to push until the command finishes. When it completes, check the exit code: exit code 0 means the user approved the draft, exit code 1 means not approved (user closed without approving), exit code 2 means the editor is already open, exit code 3 means the terminal emulator failed to launch within 10s (likely macOS is asleep). If not approved, ask the user what to change. If already open (exit code 2), inform the user that the editor is already open and they can reload the file in their editor (e.g., `:e` in Neovim). Do NOT retry the command. If the terminal failed to launch (exit code 3), no lock file is left behind — tell the user the terminal could not start (likely macOS asleep) and ask them to retry once it is available. Do NOT auto-retry; the same condition will fail again until the user resolves it. Exit code 4 means the review pane disappeared before the user finished (e.g. its process was killed externally); the user has not reviewed anything, so re-run `reply review` in background once, and if it exits with 4 again, report to the user instead of retrying.
 
+Do not run `reply push` in either of these cases:
+
+- Exit code 5: the review finished with nothing left to push (watch-web posted the replies, they were already pushed, all drafted threads are resolved, or the PR was closed or merged). Report completion using the result in stdout.
+- Exit code 1 with `Watch-web ... failed` in stdout: a watch-web action failed. Instead of asking what to change, tell the user the failure reason and ask them to retry from the watch-web review screen.
+
+Run `reply push` as a separate command after checking the exit code; chaining it with reading the `reply review` output pushes before you have read the result.
+
 **On exit, the command writes a unified diff of any user edits to stdout.** Read that diff directly to see what the user changed — do NOT re-Read the threads file to find the changes.
 
 **NEVER edit the `submit:` frontmatter field yourself.** The `submit: true` flag represents the human reviewer's approval of the drafted replies. It MUST only be set by the user via the `reply review` workflow (Step 2). Do not flip `submit: false` to `submit: true` to bypass the editor step, even if `push` fails with "File has been modified after approval". If approval is invalidated, re-run `reply review` and let the user re-approve — never edit the frontmatter to shortcut the flow.
