@@ -3,7 +3,7 @@
 # tmux-fingers-action - tmux-fingers main action for the match given on stdin
 #
 # - session UUID: jump to the pane of that agent session
-# - digits (from a bare "#123"): jump to the pane of an agent session linked to tq task 123
+# - digits (from "tq-123" or "#123"): jump to the pane of an agent session linked to tq task 123
 # - anything else (URL): open it
 #
 # With several candidate panes, pick one with fzf in a popup.

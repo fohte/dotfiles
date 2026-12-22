@@ -102,7 +102,7 @@ launcher は `task.yaml` の入力を検証し、`render-task` が失敗した�
     - 日本語 2-5 語
     - 具体的な識別子 (PR 番号、ファイル名、機能名、エラー名など) を必ず含める
     - 末尾に句読点を付けない
-    - 良い例: "PR #40 CI 修正", "セッション一覧 TUI 実装", "Renovate 設定デバッグ", "ラベル生成プロンプト改善"
+    - 良い例: "example/repo#40 CI 修正", "セッション一覧 TUI 実装", "Renovate 設定デバッグ", "ラベル生成プロンプト改善"
     - 悪い例: "バグ修正", "機能実装" (何の? がわからない)
 - `task.yaml`: `$AGENT_TMPDIR` 内の一意なディレクトリに作る。schema は後述の「プロンプト構造 (必須)」を参照
 - `render-task`: launcher が `task.yaml` を `--prompt` 用 markdown に変換する
@@ -298,7 +298,7 @@ investigated: |
     config/auth.json の timeout 値 (1800秒) が反映されていない。
     Redis の TTL を確認したところ実際に 300 秒で設定されている
     (根拠: redis-cli TTL session:xxx の結果)。
-    最近の JWT からセッション認証への移行 (PR #142) でデフォルト値のフォールバックが
+    最近の JWT からセッション認証への移行 (example/repo#142) でデフォルト値のフォールバックが
     追加され、config の値を上書きしている可能性が高い。
 from:
     - https://github.com/example/repo/issues/210
