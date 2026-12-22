@@ -5,7 +5,8 @@
 # SessionStart context injection (all of `gen-claude-template context`, the same
 # set Claude Code gets), and the tq session tracking hooks
 # (SessionStart / Stop / SessionEnd), the armyknife session tracking hooks
-# (`a agent hook`), and role overlay skill links.
+# (`a agent hook`), role overlay skill links, and the malformed ID check of the
+# last reply (Stop / UserPromptSubmit; the Bash proxy runs its command check).
 #
 # `runok init` checks for its exact command without checking the matcher. Keep
 # an inactive PreToolUse entry so init does not register a competing handler.
@@ -47,7 +48,9 @@ PostToolUse\t.*\ta agent hook event post-tool-use --engine codex\t60
 PermissionRequest\t.*\ta agent hook event permission-request --engine codex\t600
 Stop\t.*\ta agent hook event stop --engine codex\t60
 SessionEnd\t.*\ta agent hook event session-end --engine codex\t3
-SessionStart\t.*\t~/.claude/hooks/link-overlay-skills'
+SessionStart\t.*\t~/.claude/hooks/link-overlay-skills
+Stop\t.*\t~/.claude/hooks/malformed-id-guard\t10
+UserPromptSubmit\t.*\t~/.claude/hooks/malformed-id-guard\t10'
 
 # Commands this script used to register. An already-deployed hooks.json still
 # has them, and the append-only loop below would leave both old and new
