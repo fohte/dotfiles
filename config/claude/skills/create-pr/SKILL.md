@@ -244,7 +244,7 @@ task ID の branch config が無いときは、このセッション (`$TQ_SESSI
 
 `~/.agents/skills/create-pr/scripts/notify-vibe pr-ready <PR_URL>` を実行する。script が PR URL、HEAD SHA、チェックリスト項目 ID、委任元の session ID を取得・組み立てて既定の形式で通知する。チェックリスト項目 ID が無い場合は `none` を使う。親 session を解決できない場合や通知に失敗した場合は、script が非 0 で終了する。宛先を推測せずユーザーに報告する。
 
-通知後は `a agent status set wait "<repo-name> PR <number> をマージ"` を実行 (`<repo-name>`=`repo.name`、`<number>`=PR URL 末尾の番号) して turn を止める。draft ready のときと同じく turn 内に留まって待たない。turn が続いている session は merge 後に `a agent close` で閉じられない。
+通知後は `a agent status set wait "<owner>/<repo>#<number> をマージ"` を実行 (`<owner>`=`repo.owner`、`<repo>`=`repo.name`、`<number>`=PR URL 末尾の番号) して turn を止める。draft ready のときと同じく turn 内に留まって待たない。turn が続いている session は merge 後に `a agent close` で閉じられない。
 
 差し戻しを反映して再 submit した場合も、同じ条件で同じ形式で再報告する。
 
