@@ -30,6 +30,5 @@ case $? in
 esac
 
 log "version mismatch, restarting $label: $versions"
-# `kickstart -k` doesn't document which signal it sends. SIGTERM makes app-server
-# drain and save interrupted turns, and KeepAlive respawns it with the new binary.
-launchctl kill SIGTERM "gui/$(id -u)/$label"
+# Bound shutdown time so unfinished requests cannot block the update indefinitely.
+"$HOME/.cargo/bin/a" agent internal restart-codex-app-server --label "$label"
