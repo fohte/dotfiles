@@ -30,5 +30,5 @@ case $? in
 esac
 
 log "version mismatch, restarting $label: $versions"
-# Bound shutdown time so unfinished requests cannot block the update indefinitely.
+# A plain SIGTERM lets app-server wait indefinitely for unfinished requests.
 "$HOME/.cargo/bin/a" agent internal restart-codex-app-server --label "$label"
