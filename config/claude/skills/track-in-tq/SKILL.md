@@ -135,8 +135,8 @@ close を通すために完了条件・仮定・tq の親子構造・依存関�
 残りが merge などの操作後に確認する項目だけでも、「確認できたら完了にします」と約束して待たない。未確認の完了条件を示し、操作後に成果確認と成果コメント・task close を担う task owner を明確にする。
 merge 時に実装 child が自動 close されても、task owner は既存の完了条件に従って確認と成果記録を続ける。PM 管理下でも owner は PM に報告せず、PM が task の実状態と owner session の `agent_status=done` を確認してから owner session を閉じる。PM は task の成果コメントや close を代行しない。
 
-PR 番号は下記のように tq task へのリンク化を避けた形で書く。
-詳細は `tq` skill の「Cross-reference other systems by URL, not by `#number`」を参照する。
+PR は下記のように、どのリポジトリのものか分かる `owner/repo#123` の形で書く。
+詳細は `tq` skill の「Referencing tasks, PRs, and issues」を参照する。
 
 まとめコメントの型:
 
