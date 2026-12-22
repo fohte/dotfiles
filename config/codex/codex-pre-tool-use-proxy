@@ -22,6 +22,15 @@ deny_pre_tool_use() {
   }'
 }
 
+# Runs before runok so a denied command never reaches an approval prompt.
+if [[ "$input" == *'agent '* ]]; then
+  guard_output=$(~/.claude/hooks/malformed-id-guard <<< "$input")
+  if [[ -n "$guard_output" ]]; then
+    printf '%s\n' "$guard_output"
+    exit 0
+  fi
+fi
+
 run_runok_hook() {
   if [[ -n "$session_id" ]]; then
     printf '%s\n' "$input" | ARMYKNIFE_CODEX_AUTO_BG=1 runok hook --agent codex

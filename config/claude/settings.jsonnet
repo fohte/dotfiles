@@ -242,6 +242,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
       {
         hooks: [
           { type: 'command', command: 'a agent hook event user-prompt-submit', timeout: 30 },
+          { type: 'command', command: '~/.claude/hooks/malformed-id-guard', timeout: 10 },
         ],
       },
     ],
@@ -307,6 +308,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
           // makes the wrapper itself exit non-zero under `set -e`. `|| true`
           // keeps that failure from surfacing on every session.
           { type: 'command', command: 'tq hook Stop || true' },
+          { type: 'command', command: '~/.claude/hooks/malformed-id-guard', timeout: 10 },
         ],
       },
     ],

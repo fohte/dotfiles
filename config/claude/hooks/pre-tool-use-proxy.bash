@@ -52,6 +52,11 @@ if [ "$tool_name" = Bash ]; then
       run_tq_skill_guard=true
       ;;
   esac
+  case "$tool_command" in
+    *'agent '*)
+      run_malformed_id_guard=true
+      ;;
+  esac
 fi
 
 case "$tool_name" in
@@ -213,6 +218,13 @@ if [ "${run_tq_skill_guard:-false}" = true ]; then
   tq_skill_guard_output=$(~/.claude/hooks/tq-skill-guard <<< "$input")
   if [ -n "$tq_skill_guard_output" ]; then
     output=$tq_skill_guard_output
+  fi
+fi
+
+if [ "${run_malformed_id_guard:-false}" = true ]; then
+  malformed_id_guard_output=$(~/.claude/hooks/malformed-id-guard <<< "$input")
+  if [ -n "$malformed_id_guard_output" ]; then
+    output=$malformed_id_guard_output
   fi
 fi
 

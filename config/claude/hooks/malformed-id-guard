@@ -1,0 +1,112 @@
+#!/bin/bash
+# Catch task, GitHub issue/PR, session, proposal and todo IDs written in forms
+# watch-web cannot link. Shared by Claude Code and Codex:
+#   PreToolUse        deny `a agent` commands that show such IDs to others
+#   Stop              record the ones in the last reply
+#   UserPromptSubmit  report the record to the model once
+# Every failure must end in exit 0: exit 2 would block the tool call, the stop
+# or the prompt.
+input=$(cat)
+
+IFS=$'\t' read -r event session_id < <(
+  jq -r '[.hook_event_name // "", .session_id // ""] | @tsv' <<< "$input"
+)
+case "$session_id" in
+  *[!a-zA-Z0-9_-]*) session_id= ;;
+esac
+# AGENT_TMPDIR is not always set in hooks.
+record=/tmp/agent-$session_id/malformed-ids
+
+# Prints what is wrong in the command or reply of $input, or nothing.
+describe_malformed_ids() {
+  local session_ids=
+  # Stop runs on every reply, and only 8 hex digits can be a shortened session ID.
+  if jq -e '.tool_input.command // .last_assistant_message // "" | test("[0-9a-f]{8}")' \
+    <<< "$input" > /dev/null 2>&1; then
+    session_ids=$(~/.claude/hooks/run-with-timeout 5 a agent peer list 2> /dev/null |
+      jq -c '[.[].session_id | strings]' 2> /dev/null)
+  fi
+
+  # Boundaries are spelled out in ASCII: \w also matches Japanese, which would
+  # hide the ID in `のtq 1234`.
+  jq -r --argjson session_ids "${session_ids:-[]}" '
+    def counter: "(?! ?(?:件|個|つ|本|枚|回|行|分|秒|時間|日|%|文字|items?\\b))";
+    def tail: "(?!\\.?[0-9A-Za-z_])";
+    # The `n` of a literal `\n` would otherwise stick to the ID after it.
+    def unescaped: gsub("\\\\[nrt]"; " ");
+    def prose: gsub("```.*?```"; " "; "m") | gsub("`[^`\n]*`"; " ") | gsub("https?://[^\\s)>\\]]+"; " ");
+    def misformatted:
+      [ prose | match(
+          "(?<![A-Za-z0-9_/.-])(?:(?:TQ|Tq|tq) ?#?[0-9]{3,}|(?:TQ|Tq)-[0-9]+)" + tail + counter
+          # A single digit is left alone: `PR 1: <goal>` is a plan heading.
+        + "|(?<![A-Za-z0-9_/-])(?:PR|Issue|issue|プルリク) ?#?[0-9]{2,}" + tail + counter
+        + "|(?<![A-Za-z0-9_/.-])[A-Za-z][A-Za-z0-9_.-]*#[0-9]{2,5}" + tail
+        + "|(?<![A-Za-z0-9_/&#.-])#[0-9]{2,5}" + tail
+        + "|(?<![A-Za-z0-9_/-])(?:[Pp]roposal|[Tt]odo|TODO) ?#?[0-9]+" + tail + counter
+        ; "g").string ];
+    # Backticked text is checked too, as session IDs are usually written that way.
+    # 8 hex digits can also be a commit hash, so only real session prefixes count.
+    def shortened:
+      [ gsub("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"; " ")
+        # A slash marks a path, except in `<short ID>/proposal-4` and `/todo-2`.
+        | match("(?<![A-Za-z0-9_/.-])[0-9a-f]{8}(?![A-Za-z0-9_-]|/(?!(?:proposal|todo)-))"; "g").string ]
+      | unique
+      | map(. as $short
+          | [$session_ids[] | select(startswith($short))]
+          | select(. != [])
+          | {short: $short, full: join(" or ")});
+
+    (.tool_input.command // .last_assistant_message // "" | unescaped) as $text
+    | ($text | shortened) as $shortened
+    | ($text | misformatted) + [$shortened[].short]
+    | unique
+    | select(. != [])
+    | "IDs that watch-web cannot link: " + (map("\"\(.)\"") | join(", ")) + "\n"
+      + "Write them like this:\n"
+      + "- tq task: tq-1234\n"
+      + "- GitHub issue or PR: owner/repo#123, also for the current repository\n"
+      + "- PR number in a split plan: pr-1\n"
+      + "- session ID: all 36 characters"
+      + ($shortened | map("\(.short) is \(.full)") | if . == [] then "" else " (" + join(", ") + ")" end) + "\n"
+      + "- proposal / todo: proposal-4 / todo-2, or <session ID>/proposal-4 if another session owns it"
+  ' <<< "$input" 2> /dev/null
+}
+
+case "$event" in
+  PreToolUse)
+    command=$(jq -r '.tool_input.command // ""' <<< "$input")
+    # Matches only where a command can start, to skip git or gh text quoting
+    # these commands. Quotes are not parsed, so some of that text still matches.
+    command_start=$'(^|[;&|({\n])[[:space:]]*((if|then|elif|else|while|until|do|!)[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'
+    shown_to_others='a[[:space:]]+agent[[:space:]]+(peer[[:space:]]+notify|status[[:space:]]+set|(proposal|todo)[[:space:]]+add)'
+    [[ "$command" =~ $command_start$shown_to_others ]] || exit 0
+
+    found=$(describe_malformed_ids)
+    if [ -n "$found" ]; then
+      jq -nc --arg reason "This command has $found
+Fix every one of them, then run the command again. To quote text verbatim, wrap it in backticks (write \\\` inside double quotes); shortened session IDs are rejected even in backticks." '{
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason: $reason
+        }
+      }'
+    fi
+    ;;
+  Stop)
+    [ -n "$session_id" ] || exit 0
+    found=$(describe_malformed_ids)
+    if [ -n "$found" ]; then
+      mkdir -p "${record%/*}" && chmod 700 "${record%/*}" &&
+        printf 'Your previous reply had %s\nOnly change how you write IDs from now on. Do not reply to this note or rewrite the previous answer.\n' \
+          "$found" > "$record"
+    fi
+    ;;
+  UserPromptSubmit)
+    if [ -n "$session_id" ] && [ -f "$record" ]; then
+      cat "$record"
+      rm "$record"
+    fi
+    ;;
+esac
+exit 0
