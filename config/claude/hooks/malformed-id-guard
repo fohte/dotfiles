@@ -19,9 +19,13 @@ record=/tmp/agent-$session_id/malformed-ids
 
 # Prints what is wrong in the command or reply of $input, or nothing.
 describe_malformed_ids() {
-  local session_ids
-  session_ids=$(~/.claude/hooks/run-with-timeout 5 a agent peer list 2> /dev/null |
-    jq -c '[.[].session_id | strings]' 2> /dev/null)
+  local session_ids=
+  # Stop runs on every reply, and only 8 hex digits can be a shortened session ID.
+  if jq -e '.tool_input.command // .last_assistant_message // "" | test("[0-9a-f]{8}")' \
+    <<< "$input" > /dev/null 2>&1; then
+    session_ids=$(~/.claude/hooks/run-with-timeout 5 a agent peer list 2> /dev/null |
+      jq -c '[.[].session_id | strings]' 2> /dev/null)
+  fi
 
   # Boundaries are spelled out in ASCII: \w also matches Japanese, which would
   # hide the ID in `のtq 1234`.
