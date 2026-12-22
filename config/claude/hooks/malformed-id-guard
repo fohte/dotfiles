@@ -48,7 +48,8 @@ describe_malformed_ids() {
     # 8 hex digits can also be a commit hash, so only real session prefixes count.
     def shortened:
       [ gsub("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"; " ")
-        | match("(?<![A-Za-z0-9_/.-])[0-9a-f]{8}(?![A-Za-z0-9_/-])"; "g").string ]
+        # A slash marks a path, except in `<short ID>/proposal-4` and `/todo-2`.
+        | match("(?<![A-Za-z0-9_/.-])[0-9a-f]{8}(?![A-Za-z0-9_-]|/(?!(?:proposal|todo)-))"; "g").string ]
       | unique
       | map(. as $short
           | [$session_ids[] | select(startswith($short))]
