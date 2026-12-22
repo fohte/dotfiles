@@ -75,9 +75,9 @@ describe_malformed_ids() {
 case "$event" in
   PreToolUse)
     command=$(jq -r '.tool_input.command // ""' <<< "$input")
-    # Only where a command can start, so that git or gh text quoting these
-    # commands is not checked.
-    command_start=$'(^|[;&|({\n]|[;\n][[:space:]]*(do|then|else)[[:space:]])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'
+    # Matches only where a command can start, to skip git or gh text quoting
+    # these commands. Quotes are not parsed, so some of that text still matches.
+    command_start=$'(^|[;&|({\n])[[:space:]]*((if|then|elif|else|while|until|do|!)[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'
     shown_to_others='a[[:space:]]+agent[[:space:]]+(peer[[:space:]]+notify|status[[:space:]]+set|(proposal|todo)[[:space:]]+add)'
     [[ "$command" =~ $command_start$shown_to_others ]] || exit 0
 
