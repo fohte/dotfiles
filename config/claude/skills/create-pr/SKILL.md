@@ -166,9 +166,11 @@ draft ready は `~/.agents/skills/create-pr/scripts/notify-vibe draft-ready`、P
 `a ai pr-draft review` を **バックグラウンドで** (`run_in_background: true`) 実行。完了を待ち、exit code で判断する:
 
 - exit code 0 / 1: エディタが閉じた。0 は `steps` のいずれかが変わったこと、1 は変わらなかったことしか意味せず、**どちらも承認を意味しない**。次に進んでよいかは stdout を読んで Step 4 で判断する
+- exit code 1 で stdout に `Watch-web ... failed` がある: watch-web の操作が失敗している。diff に `submit: true` があっても submit せず、失敗の理由をユーザーに伝えて watch-web のレビュー画面から再実行してもらう
 - exit code 2: エディタが既に開いている。**追加アクションは不要**。ユーザーにエディタ上でファイルを読み込み直すよう伝える (例: Neovim なら `:e`)。再度 review コマンドを実行したり、エディタを閉じるよう促してはならない
 - exit code 3: ターミナルエミュレータが起動できなかった (macOS スリープ中などで 10s 内に起動失敗)。ロックファイルは残らないので、ユーザーにターミナルが利用可能になってから再実行を依頼する。自動でリトライしてはならない (スリープ状態が解消されない限り再失敗するため)
 - exit code 4: review pane がレビュー完了前に消えた (pane のプロセスが外部から kill されたなど)。ユーザーはまだレビューしていないので、承認の有無を判断せず `a ai pr-draft review` をバックグラウンドで再実行する。再実行も exit code 4 で終わったら、それ以上は再実行せずユーザーに報告する
+- exit code 5: submit するものが残っていない (watch-web から PR を作成した場合など)。diff に `submit: true` があっても Step 5 を実行せず、stdout の結果 (PR の URL など) を使って、作成済みの PR について Step 6 以降を続ける
 
 **polling 禁止**: バックグラウンドで起動した後は `<task-notification>` の完了通知が届くまで何もしない。`while`/`sleep` ループや出力ファイルの繰り返し読み取りで進捗確認してはならない。これは `a ai pr-draft review` だけでなく `a ai review wait` や `gh pr checks --watch` など本スキル内のすべてのバックグラウンドコマンドに共通。
 
@@ -182,7 +184,7 @@ draft ready は `~/.agents/skills/create-pr/scripts/notify-vibe draft-ready`、P
 
 以下の editor review の stdout 判定は `vibe_mode` でない通常フローに適用する。
 
-**バックグラウンド実行の stdout を必ず読んでから分岐する。** stdout はエディタ編集前後の unified diff (無編集なら `(no edits)`) で、frontmatter の `steps` の変化とユーザーが本文に書き込んだコメントの両方が出る。review はエディタを開く前に `steps` を全て false に戻すので、この diff だけで今どの段階かが確定する。
+**バックグラウンド実行の stdout を必ず読んでから分岐する。** stdout はエディタ編集前後の unified diff (無編集なら `(no edits)`) で、frontmatter の `steps` の変化とユーザーが本文に書き込んだコメントの両方が出る。review はエディタを開く前に `steps` を全て false に戻すので、exit code が 5 でなく、stdout に `Watch-web ... failed` もなければ、この diff だけで今どの段階かが確定する。submit は exit code を確かめた後に別のコマンドとして実行する。review の出力の確認と 1 つのコマンドにまとめると、結果を読む前に submit してしまう。
 
 - diff に `submit: true` がある: Step 5 へ
 - ない (`ready-for-translation: true` のみ、本文へのコメント、`(no edits)`): まだ途中段階。`references/draft-manual.md` の Step 4 の対応をして Step 3 に戻る。`submit: true` が出るまで何周でも回す
