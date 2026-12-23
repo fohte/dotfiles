@@ -55,11 +55,17 @@ Reading works the same way in reverse: `--output` writes the body to a file inst
 tq page list 58                                   # metadata + pageId, no bodies
 tq page get 58 <pageId> --output <page-body-path> # body to disk, not to context
 tq page get 58 <pageId>                           # body to stdout, only if it is short
+
+tq comment list 58 --order desc --limit 10                  # newest first, no bodies
+tq comment get 58 <commentId> --output <comment-body-path>  # one body to disk
+tq comment list 58 --order desc --limit 3 --full            # a few bodies at once
 ```
+
+A task can hold hundreds of comments, so don't fetch them all with `--full`: always pair it with `--limit`.
 
 ## Lists omit long fields by default
 
-`task list`, `task search`, `page list`, and `comment list` leave out descriptions and bodies. `--full` puts them back — reach for it only when you actually need every body, since it is the expensive mode.
+`task list`, `task search`, `page list`, and `comment list` leave out descriptions and bodies. `--full` puts them back on all of these except `page list` (read a page with `page get`) — reach for it only when you actually need every listed body, since it is the expensive mode.
 
 ## Task IDs
 
