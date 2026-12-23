@@ -101,8 +101,8 @@ Task status and closure reason describe different things. Close a task with `tq 
 LLM authors must provide `--reason` explicitly.
 
 - `completed`: the work is done.
-- `not_planned`: the task was created by mistake or the work will not be done. This keeps the task number, pages, and comments available, so use it to cancel work instead of deleting its record.
-- `duplicate`: another task already tracks the same work. Add `--duplicate-of <taskId>` when the existing task is known.
+- `not_planned`: the task was created by mistake, or its outcome is no longer needed. If the task carries a user request, a removed test, file, or design does not make the outcome unnecessary: close it only when a replacement already works and gives the same guarantee, or when the user agreed to drop the outcome after being told what is lost. Closing keeps the task number, pages, and comments, so use it instead of deleting the record.
+- `duplicate`: another open task has the same unmet requirement in its completion criteria. A plan or checklist item there is not enough; copy the requirement in the user's words first. Add `--duplicate-of <taskId>` when the existing task is known.
 
 Use `tq task reopen <id>` to return a completed task to todo. Physical deletion removes the task and can also remove related pages or comments. It requires an explicit `--confirm-delete <id>` that resolves to the same task; the confirmation can be included on the first call. Delete only when that loss is intended.
 

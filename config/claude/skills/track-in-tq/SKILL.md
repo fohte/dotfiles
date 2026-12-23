@@ -111,17 +111,17 @@ page は、読者が単独で理解・判断できる資料を必要とする場
 
 ## 閉じる
 
-`complete` してよいのは次の条件を満たすときだけ。
+`--reason completed` で閉じてよいのは次の条件を満たすときだけ。`not_planned` と `duplicate` で閉じる場合は、`tq` skill の「Close or delete tasks」の条件に従う。
 
 - `tq --author <model> task get <id>` の `githubLinks` を確認し、立てた PR が全部 merged になっている。チェックリスト項目に紐付く PR はチェックリストツリーと `checklistCompletionCount` で確認し、`completed` が `total` と同じで、すべての葉項目がチェック済みであることを確かめる。項目に紐付かない PR も `githubLinks` で状態を確認する。PR を伴わない調査だけの作業なら、この条件は無い
-- 落とした項目 (「今回やらないこと」) が別タスクになっているか、ユーザーに提示済み
+- 依頼の原文にある要求が実際に満たされたことを確かめている。満たしていない要求は、別の open な task の完了条件に原文のまま入っているか、ユーザーが落とすことに同意している。PR の merge だけでは要求を満たしたことにならない
 
 加えて、task owner が成果コメントを記録してから task を close する。
 成果コメントには、何ができるようになったか、PR または commit などの成果物、検証結果、残件の扱いを含める。
 実装 delegate child の成果と既存の完了条件を確認し、満たす場合に成果コメントと task close へ進む。child の `agent_status=done`、終了ログ、削除記録、アーカイブ時刻や終了経路の判定を追加条件にしない。
 PR を伴わない作業は、commit などの成果と既存の完了条件で判断する。
 owner に実施中の残作業やユーザー判断・確認待ちがある場合は task を close せず、owner session も閉じない。
-実施中の残作業がある間は `complete` しない。今回やらない項目は上記の条件に従って別タスクにするかユーザーに提示する。
+実施中の残作業がある間は `complete` しない。今回やらない項目が依頼の原文にある要求なら上記の条件に従い、それ以外なら別タスクにするかユーザーに提示する。
 close 後に `tq --author <model> task get <id>` で実際の状態が `completed` になったことを確認する。
 所定の merge コマンドで既に自動 close された child は後処理を繰り返さない。task が `completed` になった後も child session が残っていれば owner が `a agent close --child <session_id>` で閉じる。task が pending の間は child close が拒否されるため、この順序を守る。拒否された場合は「session または worktree の close が拒否された場合」の節に従う。
 
