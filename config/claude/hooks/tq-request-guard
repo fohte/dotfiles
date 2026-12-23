@@ -11,6 +11,8 @@ import subprocess
 import sys
 
 LABEL = "user-request"
+# The case pattern in pre-tool-use-proxy.bash must cover all of these.
+OPERATIONS = {("task", "complete"), ("task", "update"), ("label", "update"), ("label", "delete")}
 SHELLS = {"bash", "sh", "zsh"}
 GLOBAL_OPTIONS = {"--author", "--api-url", "--web-url", "-H", "--header"}
 TARGET_ID = re.compile(r"[0-9]+|[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
@@ -73,7 +75,8 @@ def scan(text, i, closer, commands):
                 word = None
             end_word()
             i += len(re.compile(r"[<>&|]+").match(text, i)[0])
-            skip = True
+            # `<(...)` is a command, not a redirect target.
+            skip = not text.startswith("(", i)
         elif c in " \t":
             end_word()
             i += 1
@@ -155,7 +158,7 @@ def judge(argv):
             args.append(arg)
 
     for i, operation in enumerate(zip(args, args[1:])):
-        if operation in {("task", "complete"), ("task", "update"), ("label", "update"), ("label", "delete")}:
+        if operation in OPERATIONS:
             # A variable may hold `tq` itself.
             if any(os.path.basename(a) == "tq" or a.startswith("$") for a in args[:i]):
                 break
@@ -205,11 +208,15 @@ def inspect(command):
 def main():
     decision = sys.argv[1]
     command = json.load(sys.stdin)["tool_input"]["command"]
-    if "tq" not in command or not re.search(r"task.*(complete|update)|label.*(update|delete)", command, re.S):
+    pattern = "|".join(f"{resource}.*{verb}" for resource, verb in OPERATIONS)
+    if "tq" not in command or not re.search(pattern, command, re.S):
         return
 
     try:
         reason = inspect(command)
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.strip()[-300:]
+        reason = f"tq-request-guard could not check this command (tq exited {error.returncode}: {detail})."
     except Exception as error:
         reason = f"tq-request-guard could not check this command ({type(error).__name__})."
     if reason is None:
