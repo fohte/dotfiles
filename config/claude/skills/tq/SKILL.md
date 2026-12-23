@@ -70,6 +70,7 @@ Anywhere a task ID is taken, both the short task number (`58`) and the UUID work
 In task descriptions, page bodies, and comments:
 
 - tq task: `tq-1234`, left outside code spans so that it becomes a link
+- An example number, or the number of a task you do not want to relate: put it in a code span, because outside one it adds that task to the related tasks
 - GitHub PR or issue: `owner/repo#123`. With a URL, use that string as the link text: `[acme/my-app#140](https://github.com/acme/my-app/pull/140)`
 - Never a bare `#140`, which does not say what it points to
 
