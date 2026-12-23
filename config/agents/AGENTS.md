@@ -27,7 +27,7 @@
     - 不要になった proposal / todo は、登録した自分のセッションから `a agent proposal withdraw <seq> [--comment <reason>]` / `a agent todo withdraw <seq> [--comment <reason>]` で取り下げる。カードは取り下げ済みとして会話に残り、ユーザーが回答できなくなる
     - proposal / todo の add コマンドでは JSON を stdin で渡す。形式は `--help` で確認する
 - **PR / Issue / tq タスク待ちは相手を登録して止まる**: ほかの人や別のセッションが進めるもの (ほかの人や別のセッションが review / merge する自分の PR を含む) を待ち、片付いたあとに自分の作業が残る場合は、`a agent status set wait "<note>"` に `--until <相手>` (merge / close / completed 待ち) か `--until-approved <PR>` (approve 待ち) を必ず付ける。片付くと自動で再開される。形式は `--help` で確認する
-    - この待ちのためだけに todo / proposal を登録しない (ユーザーの要対応に出る)。PR を merge するかの判断や merge 操作をユーザーに頼むときは `a agent todo add` を使う。merge 後に自分の作業が残るなら `--until <PR>` を付けた `wait` も設定し、todo は取り下げない (再開後にまだ開いていれば取り下げる)
+    - この待ちのためだけに todo / proposal を登録しない (ユーザーの要対応に出る)。PR を merge するかの判断や merge 操作をユーザーに頼むときは `a agent todo add` を使う。merge 後に自分の作業が残るなら `--until <PR>` を付けた `wait` も設定し、todo は取り下げない (PR が merge か close された後にまだ開いていれば取り下げる)
     - 片付いたあとに自分の作業がなければ、`--until` / `--until-approved` を付けない
     - 相手を指定できない待ち (CI、crit のレビュー、別のセッションからの返答など) は `a agent status set wait "<note>"` だけで止まる
 - **ファイルをユーザーに見せるときは回答に含める**: 画像は上書きせず毎回別名で保存し、PNG、JPEG、GIF、WebP の 10 MiB 以下の通常ファイルを絶対パスで `![](<絶対パス>)` と記載する (相対パスと `~` は使わない。1 回答あたり 16 枚・合計 50 MiB まで)。画像以外のテキスト生成物は回答本文に含める
