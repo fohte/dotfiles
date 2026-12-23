@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Require the user's approval before an agent withdraws an open `user-request` task.
+
+Usage: tq-request-guard <ask|deny> < <PreToolUse input>
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+LABEL = "user-request"
+SHELLS = {"bash", "sh", "zsh"}
+GLOBAL_OPTIONS = {"--author", "--api-url", "--web-url", "-H", "--header"}
+TARGET_ID = re.compile(r"[0-9]+|[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+HEREDOC = re.compile(r"<<-?[ \t]*(\\?[\"']?)([^\s;&|()<>\"']+)[\"']?")
+
+
+def scan(text, i, closer, commands):
+    """Collect argv lists from shell text until `closer`; return the index after it."""
+    words, word, heredocs, depth, skip = [], None, [], 0, False
+
+    def add(part):
+        nonlocal word
+        word = (word or "") + part
+
+    def end_word():
+        nonlocal word, skip
+        if word is not None:
+            if not skip:
+                words.append(word)
+            word, skip = None, False
+
+    def end_command():
+        nonlocal words
+        end_word()
+        if words:
+            commands.append(words)
+            words = []
+
+    while i < len(text):
+        c = text[i]
+        if text.startswith("\\\n", i):
+            i += 2
+        elif c == "\\":
+            add(text[i + 1 : i + 2])
+            i += 2
+        elif c == "'":
+            end = text.find("'", i + 1)
+            end = len(text) if end < 0 else end
+            add(text[i + 1 : end])
+            i = end + 1
+        elif c == '"':
+            add("")
+            i = expand(text, i + 1, '"', commands, add)
+        elif c == closer and depth == 0:
+            end_command()
+            return i + 1
+        elif text.startswith("$(", i) or c == "`":
+            end = scan(text, i + (1 if c == "`" else 2), "`" if c == "`" else ")", commands)
+            add(text[i:end])
+            i = end
+        elif c == "#" and word is None:
+            end = text.find("\n", i)
+            i = len(text) if end < 0 else end
+        elif text.startswith("<<", i) and not text.startswith("<<<", i) and (match := HEREDOC.match(text, i)):
+            end_word()
+            heredocs.append((match[2], bool(match[1]), words))
+            i = match.end()
+        elif c in "<>" or text.startswith("&>", i):
+            if word is not None and word.isdigit():
+                word = None
+            end_word()
+            i += len(re.compile(r"[<>&|]+").match(text, i)[0])
+            skip = True
+        elif c in " \t":
+            end_word()
+            i += 1
+        elif c in ";&|()\n":
+            end_command()
+            depth += {"(": 1, ")": -1}.get(c, 0)
+            i += 1
+            if c == "\n":
+                for delimiter, literal, owner in heredocs:
+                    end = re.compile(rf"^\t*{re.escape(delimiter)}$", re.M).search(text, i)
+                    body = text[i : end.start() if end else len(text)]
+                    if any(os.path.basename(w) in SHELLS for w in owner):
+                        scan(body, 0, None, commands)
+                    elif not literal:
+                        expand(body, 0, None, commands, lambda _: None)
+                    i = end.end() + 1 if end else len(text)
+                heredocs = []
+        else:
+            add(c)
+            i += 1
+    end_command()
+    return len(text)
+
+
+def expand(text, i, closer, commands, add):
+    """Read double-quoted (or heredoc) text, where only substitutions run commands."""
+    while i < len(text) and text[i] != closer:
+        if text[i] == "\\" and text[i + 1 : i + 2] in ('"', "\\", "$", "`"):
+            add(text[i + 1])
+            i += 2
+        elif text.startswith("$(", i) or text[i] == "`":
+            tick = text[i] == "`"
+            end = scan(text, i + (1 if tick else 2), "`" if tick else ")", commands)
+            add(text[i:end])
+            i = end
+        else:
+            add(text[i])
+            i += 1
+    return i + 1
+
+
+def expands(value):
+    return "$" in value or "`" in value
+
+
+def query(*args):
+    hook_dir = os.path.dirname(os.path.abspath(__file__))
+    command = [os.path.join(hook_dir, "run-with-timeout"), "10", "tq", "--author", "tq-request-guard", *args]
+    result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True)
+    return json.loads(result.stdout)
+
+
+def check_task(task_id):
+    if not TARGET_ID.fullmatch(task_id):
+        return "The target task cannot be read from this command."
+    task = query("task", "get", task_id)
+    if task["status"] == "completed" or LABEL not in task["labels"]:
+        return None
+    return f'This withdraws the open user request tq-{task["number"]} "{task["title"]}".'
+
+
+def check_label(label_id):
+    if TARGET_ID.fullmatch(label_id):
+        name = next((l["name"] for l in query("label", "list") if l["id"] == label_id), None)
+        if name is not None:
+            return f"This changes the `{LABEL}` label itself." if name == LABEL else None
+    return "The target label cannot be identified from this command."
+
+
+def judge(argv):
+    """Return why this command needs approval, or None."""
+    if "--help" in argv or "-h" in argv:
+        return None
+    args, rest = [], iter(argv)
+    for arg in rest:
+        if arg in GLOBAL_OPTIONS:
+            next(rest, None)
+        elif arg.split("=")[0] not in GLOBAL_OPTIONS:
+            args.append(arg)
+
+    for i, operation in enumerate(zip(args, args[1:])):
+        if operation in {("task", "complete"), ("task", "update"), ("label", "update"), ("label", "delete")}:
+            # A variable may hold `tq` itself.
+            if any(os.path.basename(a) == "tq" or a.startswith("$") for a in args[:i]):
+                break
+    else:
+        return None
+
+    options, positional, rest = {}, [], iter(args[i + 2 :])
+    for arg in rest:
+        if not arg.startswith("-"):
+            positional.append(arg)
+        elif arg != "--no-recurrence":
+            name, equals, value = arg.partition("=")
+            options[name] = value if equals else next(rest, "")
+    target = positional[0] if positional else ""
+
+    if operation[0] == "label":
+        return check_label(target)
+
+    name = "--reason" if operation[1] == "complete" else "--labels"
+    value = options.get(name)
+    # An unquoted variable after the id may expand to the option.
+    if expands(value if value is not None else " ".join(positional[1:])):
+        return f"The value of {name} cannot be read from this command."
+    if value is None:
+        return None
+    if name == "--reason" and value not in ("not_planned", "duplicate"):
+        return None
+    if name == "--labels" and LABEL in (label.strip() for label in value.split(",")):
+        return None
+    return check_task(target)
+
+
+def inspect(command):
+    commands = []
+    scan(command, 0, None, commands)
+    # The list grows while iterating, which also covers nested `-c` strings.
+    for argv in commands:
+        if any(os.path.basename(a) in SHELLS | {"eval"} for a in argv):
+            for arg in argv:
+                if any(c.isspace() for c in arg):
+                    scan(arg, 0, None, commands)
+        if reason := judge(argv):
+            return reason
+    return None
+
+
+def main():
+    decision = sys.argv[1]
+    command = json.load(sys.stdin)["tool_input"]["command"]
+    if "tq" not in command or not re.search(r"task.*(complete|update)|label.*(update|delete)", command, re.S):
+        return
+
+    try:
+        reason = inspect(command)
+    except Exception as error:
+        reason = f"tq-request-guard could not check this command ({type(error).__name__})."
+    if reason is None:
+        return
+
+    reason += (
+        " It needs the user's approval. Instead, you can keep the task open and register what it waits for"
+        " (`tq wait`), or propose the withdrawal to the user (`a agent proposal add`)."
+    )
+    if decision == "deny":
+        reason += (
+            " Codex hooks cannot show an approval prompt: even after the user approves, ask them to make this"
+            " change themselves in the tq web app."
+        )
+    output = {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}
+    print(json.dumps({"hookSpecificOutput": output}))
+
+
+if __name__ == "__main__":
+    main()
