@@ -31,6 +31,14 @@ if [[ "$input" == *'agent '* ]]; then
   fi
 fi
 
+if [[ "$input" == *tq* ]]; then
+  guard_output=$(~/.claude/hooks/tq-request-guard deny <<< "$input")
+  if [[ -n "$guard_output" ]]; then
+    printf '%s\n' "$guard_output"
+    exit 0
+  fi
+fi
+
 run_runok_hook() {
   if [[ -n "$session_id" ]]; then
     printf '%s\n' "$input" | ARMYKNIFE_CODEX_AUTO_BG=1 runok hook --agent codex
