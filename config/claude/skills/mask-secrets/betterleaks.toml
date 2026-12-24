@@ -36,16 +36,26 @@ expect = []
 [[rules]]
 id = "password-assignment"
 description = "Password assigned to a variable"
-regex = '''(?i)[A-Z0-9_]*(?:PASSWORD|PASSWD)=["']?([^\s"'\\,;&$<{(*][^\s"',;&]{7,})'''
-keywords = ["password=", "passwd="]
+regex = '''(?i)[A-Z0-9_]*(?:PASSWORD|PASSWD|_PASS)=["']?([^\s"'\\,;&$<{(*][^\s"',;&]{7,})'''
+keywords = ["password=", "passwd=", "_pass="]
 # Keeps source code readable: skips names and dotted paths (`self.password`), and
-# calls or indexing (`os.getenv(`).
-filter = '''matchesAny(finding["secret"], [`^[A-Za-z_.]+\)*$`, `^[A-Za-z_][\w.]*[(\[]`])'''
+# values ending where a call or an index opens (`os.getenv(`).
+filter = '''matchesAny(finding["secret"], [`^[A-Za-z_.()\[\]]+$`, `^[A-Za-z_][\w.]*[(\[]$`])'''
 
 [[rules.tests]]
 name = "environment variable followed by another"
 input = "DB_PASSWORD=Vn6rTq2Lx8Mz4Kd PATH=/usr/bin" # betterleaks:allow
 expect = [{ secret = "Vn6rTq2Lx8Mz4Kd" }] # betterleaks:allow
+
+[[rules.tests]]
+name = "password holding a parenthesis"
+input = "DB_PASSWORD=Xk9(mQ4vT7bW2z PATH=/usr/bin" # betterleaks:allow
+expect = [{ secret = "Xk9(mQ4vT7bW2z" }] # betterleaks:allow
+
+[[rules.tests]]
+name = "variable ending in _PASS"
+input = "DB_PASS=Rk4Tp7Yw2Qe9Zx3C PATH=/usr/bin" # betterleaks:allow
+expect = [{ secret = "Rk4Tp7Yw2Qe9Zx3C" }] # betterleaks:allow
 
 [[rules.tests]]
 name = "weak value"
