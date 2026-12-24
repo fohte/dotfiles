@@ -68,7 +68,7 @@ const withhold = (e: SessionAppendInput, kind: string): SessionAppendInput => ({
 export const register: Register = (on) => {
   on(
     'session.append',
-    { door: ['tool-result', 'tool-message', 'command', 'delivery'] },
+    { door: ['tool-result', 'tool-message', 'command', 'delivery', 'note'] },
     async ($, e, next) => next(await scrub($, e)),
   ).catch(($, e, next) =>
     // Once `next` was called, calling it again only replays its result.
