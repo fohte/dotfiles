@@ -17,6 +17,19 @@
       depNameTemplate: '1password/op',
       datasourceTemplate: 'docker',
     },
+    {
+      // The mise manager has no datasource for the eza plugin. On macOS the
+      // plugin installs cargo-quickinstall builds, which exist only for
+      // versions published to crates.io, unlike some GitHub releases.
+      customType: 'regex',
+      managerFilePatterns: ['/config/mise/home-config\\.toml/'],
+      matchStrings: ['"asdf:mise-plugins/mise-eza" = "(?<currentValue>.+?)"'],
+      depNameTemplate: 'eza',
+      datasourceTemplate: 'crate',
+      // The default cargo versioning reads "0.23.4" as a range that already
+      // covers newer patch releases, so Renovate would not propose them.
+      versioningTemplate: 'semver',
+    },
   ],
   packageRules: [
     {
@@ -30,10 +43,10 @@
       automerge: true,
       matchUpdateTypes: ['patch'],
     },
-    // The custom manager's updates don't match `matchManagers: ['mise']`.
+    // The custom managers' updates don't match `matchManagers: ['mise']`.
     {
       groupName: 'mise tools',
-      matchDepNames: ['1password/op'],
+      matchDepNames: ['1password/op', 'eza'],
       schedule: ['after 9am on saturday'],
       automerge: true,
       matchUpdateTypes: ['patch'],
