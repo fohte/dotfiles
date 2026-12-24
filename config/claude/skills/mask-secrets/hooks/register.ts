@@ -85,6 +85,17 @@ export const register: Register = (on) => {
     next.called ? next(e) : next(withhold(e, next.error.kind)),
   )
 
+  // Messages that reach an idle session come in by `prompt`, as does the user's
+  // own input, which is kept as written. `claude -p` input arrives as
+  // `unclassified`, not `sdk`, so it is scanned.
+  on('session.append', { door: 'prompt' }, async ($, e, next) =>
+    ['composer', 'bridge', 'sdk'].includes(e.origin.kind)
+      ? next(e)
+      : next(await scrub($, e)),
+  ).catch(($, e, next) =>
+    next.called ? next(e) : next(withhold(e, next.error.kind)),
+  )
+
   // A masked file written back would replace the real values with placeholders.
   on('tool.call', { tool: ['Write', 'Edit'] }, async ($, e, next) =>
     PLACEHOLDER.test(JSON.stringify(e))
