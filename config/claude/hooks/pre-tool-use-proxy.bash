@@ -53,11 +53,6 @@ if [ "$tool_name" = Bash ]; then
       ;;
   esac
   case "$tool_command" in
-    *task*complete* | *task*update* | *label*update* | *label*delete*)
-      run_tq_request_guard=true
-      ;;
-  esac
-  case "$tool_command" in
     *'agent '*)
       run_malformed_id_guard=true
       ;;
@@ -230,15 +225,6 @@ if [ "${run_malformed_id_guard:-false}" = true ]; then
   malformed_id_guard_output=$(~/.claude/hooks/malformed-id-guard <<< "$input")
   if [ -n "$malformed_id_guard_output" ]; then
     output=$malformed_id_guard_output
-  fi
-fi
-
-if [ "${run_tq_request_guard:-false}" = true ] &&
-  [ "$(jq -r '.hookSpecificOutput.permissionDecision // empty' <<< "$output")" != deny ]; then
-  tq_request_guard_output=$(~/.claude/hooks/tq-request-guard ask <<< "$input")
-  if [ -n "$tq_request_guard_output" ]; then
-    # Merged so that runok's updatedInput (sandbox rewrite) survives the approval.
-    output=$(jq -nc --argjson guard "$tq_request_guard_output" '(first(inputs) // {}) * $guard' <<< "$output")
   fi
 fi
 
