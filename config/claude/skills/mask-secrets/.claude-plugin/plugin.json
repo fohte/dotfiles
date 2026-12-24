@@ -1,0 +1,5 @@
+{
+  "name": "mask-secrets",
+  "version": "0.1.0",
+  "description": "Mask credentials in tool results before the model reads them"
+}
