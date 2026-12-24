@@ -4,6 +4,20 @@
   mise: {
     managerFilePatterns: ['/config/mise/home-config\\.toml/'],
   },
+  customManagers: [
+    {
+      // The mise manager has no datasource for 1Password CLI, which is not
+      // released on GitHub. The official Docker image is tagged with the same
+      // versions.
+      customType: 'regex',
+      managerFilePatterns: ['/config/mise/home-config\\.toml/'],
+      matchStrings: [
+        '"vfox:mise-plugins/vfox-1password" = "(?<currentValue>.+?)"',
+      ],
+      depNameTemplate: '1password/op',
+      datasourceTemplate: 'docker',
+    },
+  ],
   packageRules: [
     {
       groupName: 'fzf updates',
@@ -12,6 +26,14 @@
     {
       groupName: 'mise tools',
       matchManagers: ['mise'],
+      schedule: ['after 9am on saturday'],
+      automerge: true,
+      matchUpdateTypes: ['patch'],
+    },
+    // The custom manager's updates don't match `matchManagers: ['mise']`.
+    {
+      groupName: 'mise tools',
+      matchDepNames: ['1password/op'],
       schedule: ['after 9am on saturday'],
       automerge: true,
       matchUpdateTypes: ['patch'],

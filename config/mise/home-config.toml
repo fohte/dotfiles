@@ -13,7 +13,8 @@
 "core:bun" = "1.4.5"
 # The Claude and Codex skill sync hook uses Perl's core Fcntl module for locking.
 "aqua:skaji/relocatable-perl" = "5.44.0"
-"vfox:mise-plugins/vfox-lua" = "5.4.8"
+# Renovate only recognizes vfox tools by registry name, not by plugin repository.
+"vfox:lua" = "5.4.8"
 
 # packages
 "pipx:neovim-remote" = "latest"
