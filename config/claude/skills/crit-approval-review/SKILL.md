@@ -80,9 +80,11 @@ bare な `crit story`、`crit story --no-spend`、`crit`、`crit review` はこ�
 各人間の review round の直前に `a agent status set wait "<レビュー対象>"` を実行し、レビュー対象を wait の理由に設定する。たとえば通知設定の変更なら `a agent status set wait "通知設定の変更をレビュー"` とする。
 
 ingest で daemon が最初のタブを開いた場合、レビュー loop はその daemon に接続する。
-`crit:crit` の Step 1-2 に従い、初回は `crit-approval` をバックグラウンドで 1 回だけ実行する。
-Codex では `a agent bg run -- crit-approval [args...]` を使い、完了通知まで待つ。
-2 round 目以降は finish prompt が指定する次 round 用コマンドを 1 回だけ実行し、先頭の `crit` を `crit-approval` に置き換える。
+`crit:crit` の Step 1-2 に従い、初回は `a agent bg run -- crit-approval [args...]` を 1 回だけ実行する。
+2 round 目以降は finish prompt が指定する次 round 用コマンドの先頭の `crit` を `crit-approval` に置き換え、同じく `a agent bg run --` を付けて 1 回だけ実行する。
+この起動方法は `crit:crit` の `run_in_background: true` の指示より優先する。`run_in_background` で起動した crit は Claude の終了とともに止まるため、watch-web の再起動の予約が承認まで待たされる。`a agent bg run` なら予約は承認を待たず、再起動してもレビューが残る。
+起動後は `<background-task-complete>` が届くまで、ポーリングせずに待つ。
+ユーザーに案内する URL は、`a agent bg run` が表示する stderr の出力ファイルから読む (起動直後でまだ無ければ読み直す)。完了後の finish prompt と承認の結果は、stdout と stderr の出力ファイルから読む (通知に含まれるのは末尾だけ)。
 `crit-approval` と `crit review` を同じ round で併用したり、起動コマンドを再実行したりしない。
 `crit story` は story を保存して終了するため、承認待ちのブロックは `crit:crit` 側が担う。
 
