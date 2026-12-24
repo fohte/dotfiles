@@ -1,11 +1,4 @@
-# Rules for the secrets masked in Claude Code tool results, on top of the
-# Betterleaks defaults.
-#
-# To add a rule, append a [[rules]] block (id, description, regex, keywords) and
-# [[rules.tests]] blocks under it: one input the rule must find and one it must
-# not. Use dummy values only. The pre-commit scan reads this file too, so end a
-# test line holding a dummy value with `# betterleaks:allow`.
-#
+# Secrets masked in Claude Code tool results, on top of the Betterleaks defaults.
 # Run the rule tests from this directory:
 #   mise x github:betterleaks/betterleaks@2 -- betterleaks config check -c betterleaks.toml
 minVersion = "v2.0.3"
@@ -19,6 +12,9 @@ len(finding["secret"]) < 8 || entropy(finding["secret"]) < 3.0
 [extend]
 useDefault = true
 
+# To add a rule, append a [[rules]] block with a [[rules.tests]] case for an input
+# it must find and one it must not. Use dummy values only, and end a test line
+# holding one with `# betterleaks:allow` for the pre-commit scan.
 [[rules]]
 id = "fohte-infra-password"
 description = "Database password with the fhsec_ prefix"
