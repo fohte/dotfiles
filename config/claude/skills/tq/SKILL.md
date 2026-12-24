@@ -69,7 +69,7 @@ A task can hold hundreds of comments, so don't fetch them all with `--full`: alw
 
 ## Task IDs
 
-Anywhere a task ID is taken, both the short task number (`58`) and the UUID work. A `https://tq.fohte.net/tasks/<uuid>` URL therefore needs no lookup — pass the UUID straight through. The CLI rejects the `tq-58` form used in text, so pass `58`.
+Anywhere a task ID is taken, the short task number (`58`), the `tq-58` form used in text, and the UUID all work. A `https://tq.fohte.net/tasks/<uuid>` URL therefore needs no lookup — pass the UUID straight through. The exception is `parent:` inside a search query, which does not accept the `tq-58` form.
 
 ## Referencing tasks, PRs, and issues
 
