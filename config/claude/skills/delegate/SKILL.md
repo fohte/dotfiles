@@ -371,7 +371,7 @@ armyknife から依頼内容を含む `<delegation-update>` が届いたら、`S
 
 - 自分で判断できる依頼は、後述の「委任元から委任先に連絡する場合」に従って判断結果を委任先へ返す
 - 人間にしかできない操作や判断が必要な依頼だけ、自分の `a agent todo add` または `a agent proposal add` でユーザーに出し直す。ユーザーの回答を受け取ったら、同じ手順で委任先へ返す
-- 委任先の crit のレビューと PR の merge はユーザーに出し直さない (委任先の Review / Ready to merge の行が watch-web に自動で出るので二重になる。CI の check が無く Ready to merge の行が出ない PR は除く)。それを待って止まるときは `a agent status set wait "<note>"` を使う
+- 委任先の crit のレビューと PR の merge はユーザーに出し直さない (委任先の Review / Ready to merge の行が watch-web に自動で出るので二重になる。セッションが作っていない PR と CI の check が無い PR は Ready to merge の行が出ないので除く)。それを待って止まるときは `a agent status set wait "<note>"` を使う
 
 ## 委任先がエラーで停止した場合
 
