@@ -42,7 +42,7 @@
       automerge: true,
       matchUpdateTypes: ['patch'],
     },
-    // The custom manager's updates don't match `matchManagers: ['mise']`.
+    // The 1Password CLI updates don't match `matchManagers: ['mise']`.
     {
       groupName: 'mise tools',
       matchDepNames: ['1password/op'],
