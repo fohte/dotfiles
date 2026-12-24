@@ -38,6 +38,9 @@ id = "password-assignment"
 description = "Password assigned to a variable"
 regex = '''(?i)[A-Z0-9_]*(?:PASSWORD|PASSWD)=["']?([^\s"'\\,;&$<{(*][^\s"',;&]{7,})'''
 keywords = ["password=", "passwd="]
+# Keeps source code readable: skips names and dotted paths (`self.password`), and
+# calls or indexing (`os.getenv(`).
+filter = '''matchesAny(finding["secret"], [`^[A-Za-z_.]+\)*$`, `^[A-Za-z_][\w.]*[(\[]`])'''
 
 [[rules.tests]]
 name = "environment variable followed by another"
@@ -47,6 +50,11 @@ expect = [{ secret = "Vn6rTq2Lx8Mz4Kd" }] # betterleaks:allow
 [[rules.tests]]
 name = "weak value"
 input = "host=localhost password=password dbname=app" # betterleaks:allow
+expect = []
+
+[[rules.tests]]
+name = "source code"
+input = 'connect(password=self.password, passwd=os.getenv("DB_PASSWORD"))' # betterleaks:allow
 expect = []
 
 [[rules]]
@@ -67,8 +75,7 @@ name = "value without a digit"
 input = "Authorization: Bearer fixture-secret" # betterleaks:allow
 expect = []
 
-# Once a result holds `kind: Secret`, every base64-looking value in it is masked,
-# including ones outside the Secret.
+# `keywords` match the whole result, so values outside the Secret are masked too.
 [[rules]]
 id = "kubernetes-secret-data"
 description = "base64 value in a Kubernetes Secret manifest"
