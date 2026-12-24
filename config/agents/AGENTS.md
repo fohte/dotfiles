@@ -24,11 +24,12 @@
 - **ユーザーのツールをエージェントの都合で変えない**: tq などユーザーのツールは汎用で、エージェントは利用者の一つ。既存の機能は使ってよいが、エージェントの運用の都合 (指示の遵守、担当の割り当て、session 管理など) で仕様や文面を変えず、運用の問題は hook、skill、監視などエージェント側で直す。それでもツールの変更が必要だと判断したら、実装の前にユーザーへ提案し、明示的な承認を得る (ユーザーが依頼したツール自体の機能追加や修正はそのまま進める)
 - **ユーザーへの依頼は watch-web に登録する**: チャットの文面だけでは流れて見失うため、カードとして登録する
     - ユーザーに選択肢から選んでもらうときは `a agent proposal add`
-    - ユーザーに作業を頼むとき (実機での確認、merge の判断、コマンドの実行など) は `a agent todo add`
+    - ユーザーが今すぐ実行できる作業を頼むとき (実機での確認、コマンドの実行など) は `a agent todo add`
     - 不要になった proposal / todo は、登録した自分のセッションから `a agent proposal withdraw <seq> [--comment <reason>]` / `a agent todo withdraw <seq> [--comment <reason>]` で取り下げる。カードは取り下げ済みとして会話に残り、ユーザーが回答できなくなる
     - proposal / todo の add コマンドでは JSON を stdin で渡す。形式は `--help` で確認する
-- **PR / Issue / tq タスク待ちは相手を登録して止まる**: ほかの人や別のセッションが進めるもの (ほかの人や別のセッションが review / merge する自分の PR を含む) を待ち、片付いたあとに自分の作業が残る場合は、`a agent status set wait "<note>"` に `--until <相手>` (merge / close / completed 待ち) か `--until-approved <PR>` (approve 待ち) を必ず付ける。片付くと自動で再開される。形式は `--help` で確認する
-    - この待ちのためだけに todo / proposal を登録しない (ユーザーの要対応に出る)。PR を merge するかの判断や merge 操作をユーザーに頼むときは `a agent todo add` を使う。merge 後に自分の作業が残るなら `--until <PR>` を付けた `wait` も設定し、todo は取り下げない (PR が merge か close された後にまだ開いていれば取り下げる)
+- **PR / Issue / tq タスク待ちは相手を登録して止まる**: ほかの人や別のセッションが進めるもの (ユーザーやほかの人、別のセッションが review / merge する自分の PR を含む) を待ち、片付いたあとに自分の作業が残る場合は、`a agent status set wait "<note>"` に `--until <相手>` (merge / close / completed 待ち) か `--until-approved <PR>` (approve 待ち) を必ず付ける。片付くと自動で再開される。形式は `--help` で確認する
+    - ユーザーに頼むことがなく待つだけなら、相手を問わず todo / proposal を登録せず `wait` で止まる
+    - crit のレビューと PR の merge (merge 前のレビューや merge の判断を含む) は、自分のものも委任先のものも todo / proposal にしない (watch-web がそのセッションの Review / Ready to merge の行を自動で出すので二重になる)。例外は Ready to merge の行が出ない PR (セッションが作っていない PR、CI の check が無い PR、ユーザーが VRT の差分を確認するまで CI が通らない PR) で、ユーザーが今すぐ対応できるなら todo にしてよい
     - 片付いたあとに自分の作業がなければ、`--until` / `--until-approved` を付けない
     - 相手を指定できない待ち (CI、crit のレビュー、別のセッションからの返答など) は `a agent status set wait "<note>"` だけで止まる
 - **ファイルをユーザーに見せるときは回答に含める**: 画像は上書きせず毎回別名で保存し、PNG、JPEG、GIF、WebP の 10 MiB 以下の通常ファイルを絶対パスで `![](<絶対パス>)` と記載する (相対パスと `~` は使わない。1 回答あたり 16 枚・合計 50 MiB まで)。画像以外のテキスト生成物は回答本文に含める

@@ -22,10 +22,11 @@ agent:
     done:
       state: done
   stop_hook_instruction: |
-    ユーザーに選んでもらう必要がある場合は `a agent proposal add`、ユーザーに作業を頼む場合は `a agent todo add` で依頼を登録してください。title は日本語で「何を・どうする」を短く書いてください。どちらも JSON を stdin に渡してください。必須項目や形式は各コマンドの `--help` で確認してください。
+    ユーザーに選んでもらう必要がある場合は `a agent proposal add`、ユーザーが今すぐ実行できる作業 (実機での確認、コマンドの実行など) を頼む場合は `a agent todo add` で依頼を登録してください。title は日本語で「何を・どうする」を短く書いてください。どちらも JSON を stdin に渡してください。必須項目や形式は各コマンドの `--help` で確認してください。
     残作業がなければ `a agent status set done "ユーザーの次の指示を待つ"` を実行してください。
-    ほかの人や別のセッションが進める PR・Issue・tq タスク (ほかの人や別のセッションが review / merge する自分の PR を含む) を待ち、片付いたあとに自分の作業が残る場合は、`a agent status set wait "<note>"` に `--until <相手>` (merge・close・completed 待ち) か `--until-approved <PR>` (approve 待ち) を必ず付けてください。片付くと自動で再開されます。形式は `a agent status set --help` で確認してください。
-    この待ちのためだけに todo / proposal を登録しないでください (ユーザーの要対応に出ます)。PR を merge するかの判断や merge 操作をユーザーに頼む場合は `a agent todo add` を使ってください。merge 後に自分の作業が残るなら `--until <PR>` を付けた `wait` も設定し、todo は取り下げないでください (PR が merge か close された後にまだ開いていれば取り下げます)。
+    ほかの人や別のセッションが進める PR・Issue・tq タスク (ユーザーやほかの人、別のセッションが review / merge する自分の PR を含む) を待ち、片付いたあとに自分の作業が残る場合は、`a agent status set wait "<note>"` に `--until <相手>` (merge・close・completed 待ち) か `--until-approved <PR>` (approve 待ち) を必ず付けてください。片付くと自動で再開されます。形式は `a agent status set --help` で確認してください。
+    ユーザーに頼むことがなく待つだけなら、相手を問わず todo / proposal を登録せず `wait` で止まってください。
+    crit のレビューと PR の merge (merge 前のレビューや merge の判断を含む) は、自分のものも委任先のものも todo / proposal にしないでください (watch-web がそのセッションの Review / Ready to merge の行を自動で出すので二重になります)。例外は Ready to merge の行が出ない PR (セッションが作っていない PR、CI の check が無い PR、ユーザーが VRT の差分を確認するまで CI が通らない PR) で、ユーザーが今すぐ対応できるなら todo にしてかまいません。
     片付いたあとに自分の作業がない場合は、`--until` / `--until-approved` を付けないでください。
     相手を指定できない待ち (CI、crit のレビュー、別のセッションからの返答など) は `a agent status set wait "<待つ対象を日本語で短く記載>"` だけを実行してください。
     peer の連絡またはバックグラウンドの完了通知で起きたターンが main thread で tool を使わずに終了する場合は、直前の status が引き継がれるため設定し直す必要はありません。
