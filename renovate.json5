@@ -30,6 +30,14 @@
       automerge: true,
       matchUpdateTypes: ['patch'],
     },
+    // The custom manager's updates don't match `matchManagers: ['mise']`.
+    {
+      groupName: 'mise tools',
+      matchDepNames: ['1password/op'],
+      schedule: ['after 9am on saturday'],
+      automerge: true,
+      matchUpdateTypes: ['patch'],
+    },
     // Language runtimes (node/go/bun/ruby) are machine-wide tools used from
     // anywhere, not dependencies this repo's own code relies on, so treat
     // minor bumps as low-risk enough to automerge (patch is already covered
