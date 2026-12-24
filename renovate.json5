@@ -18,10 +18,8 @@
       datasourceTemplate: 'docker',
     },
     {
-      // The mise manager has no datasource for the eza plugin. On macOS the
-      // plugin installs cargo-quickinstall binaries, so track their releases.
-      // Renovate fetches only the newest of that repository's many releases,
-      // so an update left unmerged for long can disappear.
+      // Track the cargo-quickinstall binaries the eza plugin installs on macOS.
+      // Renovate fetches only the newest releases there, so old updates can vanish.
       customType: 'regex',
       managerFilePatterns: ['/config/mise/home-config\\.toml/'],
       matchStrings: ['"asdf:mise-plugins/mise-eza" = "(?<currentValue>.+?)"'],
