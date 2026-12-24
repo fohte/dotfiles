@@ -1,0 +1,105 @@
+# Secrets masked in Claude Code tool results, on top of the Betterleaks defaults.
+# Run the rule tests from this directory:
+#   mise x github:betterleaks/betterleaks@2 -- betterleaks config check -c betterleaks.toml
+minVersion = "v2.0.3"
+
+# `redact --whole` replaces every occurrence of a found value in the input, so a
+# weak one such as the password `postgres` would also mask unrelated words.
+filter = '''
+len(finding["secret"]) < 8 || entropy(finding["secret"]) < 3.0
+'''
+
+[extend]
+useDefault = true
+
+# To add a rule, append a [[rules]] block with a [[rules.tests]] case for an input
+# it must find and one it must not. Use dummy values only, and end a test line
+# holding one with `# betterleaks:allow` for the pre-commit scan.
+[[rules]]
+id = "fohte-infra-password"
+description = "Database password with the fhsec_ prefix"
+regex = '''\bfhsec_[A-Za-z0-9]{16,}'''
+keywords = ["fhsec_"]
+
+[[rules.tests]]
+name = "password inside a URL"
+input = "postgres://app:fhsec_Zq8Lm2Xv7Rt4Kp9Wd3Nc@db.internal/app" # betterleaks:allow
+expect = [{ secret = "fhsec_Zq8Lm2Xv7Rt4Kp9Wd3Nc" }] # betterleaks:allow
+
+[[rules.tests]]
+name = "prefix alone"
+input = "passwords start with fhsec_ in this cluster"
+expect = []
+
+# The default rules miss a value followed by more text on the same line, as in
+# `ps` environment output or a `host=... password=... dbname=...` string.
+[[rules]]
+id = "password-assignment"
+description = "Password assigned to a variable"
+regex = '''(?i)[A-Z0-9_]*(?:PASSWORD|PASSWD|_PASS)=["']?([^\s"'\\,;&$<{(*][^\s"',;&]{7,})'''
+keywords = ["password=", "passwd=", "_pass="]
+# Keeps source code readable: skips names and dotted paths (`self.password`), and
+# values ending where a call or an index opens (`os.getenv(`).
+filter = '''matchesAny(finding["secret"], [`^[A-Za-z_.()\[\]]+$`, `^[A-Za-z_][\w.]*[(\[]$`])'''
+
+[[rules.tests]]
+name = "environment variable followed by another"
+input = "DB_PASSWORD=Vn6rTq2Lx8Mz4Kd PATH=/usr/bin" # betterleaks:allow
+expect = [{ secret = "Vn6rTq2Lx8Mz4Kd" }] # betterleaks:allow
+
+[[rules.tests]]
+name = "password holding a parenthesis"
+input = "DB_PASSWORD=Xk9(mQ4vT7bW2z PATH=/usr/bin" # betterleaks:allow
+expect = [{ secret = "Xk9(mQ4vT7bW2z" }] # betterleaks:allow
+
+[[rules.tests]]
+name = "variable ending in _PASS"
+input = "DB_PASS=Rk4Tp7Yw2Qe9Zx3C PATH=/usr/bin" # betterleaks:allow
+expect = [{ secret = "Rk4Tp7Yw2Qe9Zx3C" }] # betterleaks:allow
+
+[[rules.tests]]
+name = "weak value"
+input = "host=localhost password=password dbname=app" # betterleaks:allow
+expect = []
+
+[[rules.tests]]
+name = "source code"
+input = 'connect(password=self.password, passwd=os.getenv("DB_PASSWORD"))' # betterleaks:allow
+expect = []
+
+[[rules]]
+id = "authorization-header"
+description = "Credential in an Authorization header"
+regex = '''(?i)\bauthorization["']?[ \t]*[:=][ \t]*["']?(?:bearer|basic|token)[ \t]+([A-Za-z0-9._~+/=-]{8,})'''
+keywords = ["authorization"]
+# A value without a digit is taken as a test value such as `Bearer test-token`.
+filter = '''!matchesAny(finding["secret"], [`[0-9]`])'''
+
+[[rules.tests]]
+name = "bearer token"
+input = "Authorization: Bearer Hy5wPc9sGf3nBt7Ze1Ua" # betterleaks:allow
+expect = [{ secret = "Hy5wPc9sGf3nBt7Ze1Ua" }] # betterleaks:allow
+
+[[rules.tests]]
+name = "value without a digit"
+input = "Authorization: Bearer fixture-secret" # betterleaks:allow
+expect = []
+
+# `keywords` match the whole result, so values outside the Secret are masked too.
+[[rules]]
+id = "kubernetes-secret-data"
+description = "base64 value in a Kubernetes Secret manifest"
+regex = '''[\w.-]+(?:":"|["']?:[ \t]+["']?)((?:[A-Za-z0-9+/]{4}){2,}(?:[A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=))(?:["',}\s]|$)'''
+keywords = ["kind: secret", '"kind": "secret"', '"kind":"secret"']
+# Short values of letters only are settings such as `IfNotPresent`.
+filter = '''matchesAny(finding["secret"], [`^[A-Za-z/]{1,20}$`])'''
+
+[[rules.tests]]
+name = "value under data"
+input = "kind: Secret\ndata:\n  token: ZHVtbXktUjd4UTJtVjk=\n" # betterleaks:allow
+expect = [{ secret = "ZHVtbXktUjd4UTJtVjk=" }] # betterleaks:allow
+
+[[rules.tests]]
+name = "setting in a manifest"
+input = "kind: Secret\nimagePullPolicy: IfNotPresent\n"
+expect = []

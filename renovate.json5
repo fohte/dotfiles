@@ -29,6 +29,18 @@
       // covers newer patch releases, so Renovate would not propose them.
       versioningTemplate: 'semver',
     },
+    {
+      // The mask-secrets mod calls its own Betterleaks. Updates are not
+      // automerged: a broken release withholds every tool result.
+      customType: 'regex',
+      managerFilePatterns: [
+        '/config/claude/skills/mask-secrets/hooks/register\\.ts/',
+      ],
+      matchStrings: ["'github:betterleaks/betterleaks@(?<currentValue>[^']+)'"],
+      depNameTemplate: 'betterleaks/betterleaks',
+      datasourceTemplate: 'github-releases',
+      extractVersionTemplate: '^v(?<version>.+)$',
+    },
   ],
   packageRules: [
     {
