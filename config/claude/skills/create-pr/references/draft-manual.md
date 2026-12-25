@@ -90,11 +90,11 @@ checkout していない branch の draft は `draft-path --branch <branch>` で
     レビュアーを subagent (Task ツール) で起動してはならない。subagent への prompt を書き手が書くと、書き手の文脈が混ざる。
 
 3. レビュアーの回答を要約せずにユーザーに発話する
-4. 指摘があればファイルを直接編集して直す。同意しない指摘は、その理由をユーザーに発話する。直したら手順 1 と手順 2 を 1 回だけやり直し、その回答も手順 3 のとおり発話して Step 3 に進む。レビュアーは毎回何かしら指摘するので、指摘がなくなるまで繰り返さない。残った指摘はユーザーが Step 3 で判断する
+4. 指摘があればファイルを直接編集して直す。同意しない指摘は、その理由をユーザーに発話する。直したら手順 1 と手順 2 を 1 回だけやり直し、その回答も手順 3 のとおり発話して Step 3 に進む。レビュアーは毎回何かしら指摘するので、指摘がなくなるまで繰り返さない。残った指摘は、editor review を行う場合はそこでユーザーが判断する
 
 ## 4. ユーザーの指示に応じた対応
 
-`vibe_mode` では editor を開かず、委任元の返答に応じて対応する。
+`vibe_mode` では editor を開かず、委任元の返答に応じて対応する。ただし create-pr skill の「Checkout していない branch の PR を更新する」節では委任元の返答を待たず、同節に従う。
 
 - 「draft にコメントを書いた」: draft にある委任元のコメントを反映し、コメント行を削除して create-pr skill の Step 3 に戻る。更新した draft を委任元に再提示するため、`a ai pr-draft review` は実行しない。
 - 「承認」: `english_output` が true の場合は `steps.ready-for-translation` を true にし、`references/translate-rules.md` に従って title と body を英訳する。翻訳後は `steps.ready-for-translation` と `steps.submit` を false に戻し、title と body が英語であることを確認して create-pr skill の Step 5 に進む。`english_output` が false の場合は翻訳せず Step 5 に進む。
