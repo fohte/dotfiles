@@ -386,7 +386,7 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
   autoCompactWindow: 300000,
 
   model: 'opus[1m]',
-  // Current models ignore the top-level effortLevel, so it is set per model.
+  // Opus 5.5, Sonnet 5.5, Fable 5.2 and later ignore the top-level effortLevel.
   modelSettings: {
     opus: { effortLevel: 'high' },
     sonnet: { effortLevel: 'xhigh' },
