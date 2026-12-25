@@ -284,9 +284,14 @@ const URL_IN_TEXT = /https?:\/\/[^\s<>()`'"]+[^\s<>()`'".,;:!?]/g
 const MAX_REDIRECTS = 5
 
 // Redirects that stay public: github.com serves attachments from
-// githubusercontent.com, and redirect.github.com forwards to github.com.
+// githubusercontent.com or its user-asset S3 bucket, and redirect.github.com
+// forwards to github.com.
 const ALLOWED_HOPS: [RegExp, RegExp][] = [
   [/^github\.com$/, /\.githubusercontent\.com$/],
+  [
+    /^github\.com$/,
+    /^github-production-user-asset-[a-z0-9]+\.s3\.amazonaws\.com$/,
+  ],
   [/^redirect\.github\.com$/, /^github\.com$/],
 ]
 
