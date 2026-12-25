@@ -5,7 +5,8 @@
 //
 // Prints one line per violation and exits 1 if any is found.
 // <draft> defaults to the output of `draft-path`, <org> and <visibility> to the
-// current repo's. In a public repo, every URL is fetched without credentials.
+// current repo's. In a public repo, every URL except uploaded images and videos
+// is fetched without credentials.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
