@@ -5,7 +5,8 @@
 //
 // Prints one line per violation and exits 1 if any is found.
 // <draft> defaults to the output of `draft-path`, <org> and <visibility> to the
-// current repo's. In a public repo, every URL is fetched without credentials.
+// current repo's. In a public repo, every URL except uploaded images and videos
+// is fetched without credentials.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
@@ -283,6 +284,10 @@ export function lint(text: string, owner: string): [number, string][] {
 const URL_IN_TEXT = /https?:\/\/[^\s<>()`'"]+[^\s<>()`'".,;:!?]/g
 const MAX_REDIRECTS = 5
 
+// An uploaded image or video answers 404 without credentials until a posted body
+// references it, so a draft's attachment URL cannot be checked.
+const ATTACHMENT_URL = /^https:\/\/github\.com\/user-attachments\/assets\//
+
 // Redirects that stay public: github.com serves attachments from
 // githubusercontent.com, and redirect.github.com forwards to github.com.
 const ALLOWED_HOPS: [RegExp, RegExp][] = [
@@ -370,10 +375,12 @@ async function publicReachError(url: string): Promise<string | undefined> {
 
 export async function lintPublicUrls(text: string) {
   const found = text.split('\n').flatMap((line, i) =>
-    [...line.matchAll(URL_IN_TEXT)].map((m) => ({
-      lineno: i + 1,
-      url: m[0],
-    })),
+    [...line.matchAll(URL_IN_TEXT)]
+      .filter((m) => !ATTACHMENT_URL.test(m[0]))
+      .map((m) => ({
+        lineno: i + 1,
+        url: m[0],
+      })),
   )
   const reaches = await Promise.all(found.map((f) => publicReachError(f.url)))
   const errors: [number, string][] = []
