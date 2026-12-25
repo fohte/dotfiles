@@ -109,11 +109,12 @@ base_branch=$(gh pr view "$target_branch" --json baseRefName --jq .baseRefName)
 | 7    | `gh pr checks "$target_branch" --watch` で CI を監視する                                                                                                                        |
 | 8    | 通常の条件に従う                                                                                                                                                                |
 
-`vibe_mode` が true なら、委任元の有無にかかわらず、この節では委任元への draft の通知、承認待ち、PR ready の報告をせず、Step 3-5 を次のとおりにする。
+`vibe_mode` が true なら、委任元の有無にかかわらず、この節では委任元への draft の通知、承認待ち、PR ready の報告をせず、次の Step を置き換える。
 
 - Step 3: 実施しない (editor を開かない)
 - Step 4: `english_output` が true の場合だけ、`steps.ready-for-translation` を true にして `references/draft-manual.md` の Step 4 の翻訳を行う
 - Step 5: 直前に共通 policy を再確認し、`a ai pr-draft submit "$draft_path" --no-review` で更新する。許可がなくなっていた場合は、表の Step 3-5 を通常どおり実施する (`--no-review` は付けない)
+- Step 8: 返信や resolve が必要なスレッドがある場合は、委任元がいても `check-pr-review` skill の委任元がいない場合の手順 (ユーザー確認と editor) を使う。PR ready を報告しないので、委任元向けの下書きは投稿されないまま残るため
 
 ## 開始時の宣言 (必須・最初の応答で実行)
 
@@ -161,7 +162,7 @@ git log "origin/$base_branch..HEAD" --oneline
 
 ## 3. レビュー
 
-「Checkout していない branch の PR を更新する」節を `vibe_mode` で実行する場合は、この Step 以降にある委任元への通知、承認待ち、報告をせず、同節に従う。
+「Checkout していない branch の PR を更新する」節を `vibe_mode` で実行する場合は、この Step 以降にある委任元への draft の通知、承認待ち、PR ready の報告をせず、同節に従う。
 
 `vibe_mode` では editor を開かず、draft を作成した後に委任元のレビューを待つ。`<vibe-draft-ready>` を送る直前に共通 policy を再確認し、初回判定時から許可が続いている場合だけ通知する。許可がなくなっていた場合は通常フローに戻り、crit review の承認を得て editor review を完了する。vibe 報告は送らない。委任元に `notify` してよいのは draft ready、PR ready、この指示の前提が誤っていると判明した場合、または vibe-policy が判定エラーの報告や通常フローへの切り替えの通知を指示する場合だけとする。進捗、質問、待ち状態は通知しない。通知後はターンを終えて委任元の返答を待つ。ただし `<vibe-fallback>` の後は vibe-policy に従い、返答を待たずに通常フローを進める。
 
