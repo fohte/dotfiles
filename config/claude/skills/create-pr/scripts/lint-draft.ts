@@ -283,15 +283,15 @@ export function lint(text: string, owner: string): [number, string][] {
 const URL_IN_TEXT = /https?:\/\/[^\s<>()`'"]+[^\s<>()`'".,;:!?]/g
 const MAX_REDIRECTS = 5
 
+// An uploaded image or video answers 404 without credentials until a posted body
+// references it, so a draft's attachment URL cannot be checked.
+const ATTACHMENT_URL =
+  /^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
 // Redirects that stay public: github.com serves attachments from
-// githubusercontent.com or its user-asset S3 bucket, and redirect.github.com
-// forwards to github.com.
+// githubusercontent.com, and redirect.github.com forwards to github.com.
 const ALLOWED_HOPS: [RegExp, RegExp][] = [
   [/^github\.com$/, /\.githubusercontent\.com$/],
-  [
-    /^github\.com$/,
-    /^github-production-user-asset-[a-z0-9]+\.s3\.amazonaws\.com$/,
-  ],
   [/^redirect\.github\.com$/, /^github\.com$/],
 ]
 
@@ -375,10 +375,12 @@ async function publicReachError(url: string): Promise<string | undefined> {
 
 export async function lintPublicUrls(text: string) {
   const found = text.split('\n').flatMap((line, i) =>
-    [...line.matchAll(URL_IN_TEXT)].map((m) => ({
-      lineno: i + 1,
-      url: m[0],
-    })),
+    [...line.matchAll(URL_IN_TEXT)]
+      .filter((m) => !ATTACHMENT_URL.test(m[0]))
+      .map((m) => ({
+        lineno: i + 1,
+        url: m[0],
+      })),
   )
   const reaches = await Promise.all(found.map((f) => publicReachError(f.url)))
   const errors: [number, string][] = []
