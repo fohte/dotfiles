@@ -86,7 +86,7 @@ script が非 0 で終了したら作業を止め、stderr の理由を報告す
 
 ## Checkout していない branch の PR を更新する
 
-既存 PR の title / body だけを更新し、target branch に commit する変更がない場合に使う。コード変更を push する場合は target branch の worktree で通常の手順を使う。
+checkout していない branch の既存 PR の title / body だけを更新し、target branch に commit する変更がない場合に使う。自分の作業 branch の PR は、本文だけの更新でも対象外。コード変更を push する場合は target branch の worktree で通常の手順を使う。
 
 まず PR の URL と base branch を取得する。
 
