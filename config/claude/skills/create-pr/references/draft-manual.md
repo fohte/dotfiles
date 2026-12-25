@@ -15,6 +15,8 @@ SKILL.md の Step 1, 2, 4 の中身。
 ~/.agents/skills/create-pr/scripts/render-rules --branch "$target_branch"
 ```
 
+画像と動画を載せるときは `~/.agents/skills/github/references/attachments.md` に従う。
+
 ### バッククォートのエスケープ
 
 ドラフト本文にバッククォートを含める場合 (Rule 5 のコード要素表記など)、シェルのクォートの種類によってエスケープが必要。

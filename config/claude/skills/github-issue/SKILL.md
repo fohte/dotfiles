@@ -16,6 +16,12 @@ Use this skill when:
 - Editing Issue body, title, or labels
 - Adding or editing comments on Issues
 
+## Images and Videos
+
+`a gh issue-agent` has no attach option, but issues and comments can still include images and videos. Read `~/.agents/skills/github/references/attachments.md`: upload the file first, write the returned URL in the draft, then review and push as usual.
+
+A denied `gh issue comment --attach` does not mean that images cannot be attached.
+
 ## Commands
 
 ### View (read-only)
