@@ -82,7 +82,7 @@ script が非 0 で終了したら作業を止め、stderr の理由を報告す
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | diff と crit review | default branch では crit の自動検出を使い、それ以外では `base_ref` を `crit-approval-review` に明示して渡す                          |
 | `review-draft`      | default branch 以外なら `base_branch` を引数に渡す                                                                                   |
-| submit              | `stack_parent_branch` がある新規 PR だけ `--base <stack_parent_branch>` を渡す。既存 PR の更新と default branch 向け PR では省略する |
+| `review` と submit  | `stack_parent_branch` がある新規 PR だけ `--base <stack_parent_branch>` を渡す。既存 PR の更新と default branch 向け PR では省略する |
 
 ## Checkout していない branch の PR を更新する
 
@@ -172,14 +172,17 @@ draft ready は `~/.agents/skills/create-pr/scripts/notify-vibe draft-ready`、P
 
 `vibe_mode` でない通常フローでは、次の `a ai pr-draft review` 手順で editor を開く。
 
-`a ai pr-draft review` を **バックグラウンドで** (`run_in_background: true`) 実行。完了を待ち、exit code で判断する:
+`a ai pr-draft review [--base <stack_parent_branch>]` を **バックグラウンドで** (`run_in_background: true`) 実行。完了を待ち、exit code で判断する。
+
+`--base` の指定は「Base branch の解決」に従い、再実行でも毎回渡す。watch-web から作る PR の base と stack には、`review` が下書きに記録したこの値だけが使われる。`review --base` には armyknife v0.1.1249 以降が必要で、古い `a` ではレビューが開かない。
 
 - exit code 0 / 1: エディタが閉じた。0 は `steps` のいずれかが変わったこと、1 は変わらなかったことしか意味せず、**どちらも承認を意味しない**。次に進んでよいかは stdout を読んで Step 4 で判断する
 - exit code 1 で stdout に `Watch-web ... failed` がある: watch-web の操作が失敗している。diff に `submit: true` があっても submit せず、失敗の理由をユーザーに伝えて watch-web のレビュー画面から再実行してもらう
-- exit code 2: エディタが既に開いている。**追加アクションは不要**。ユーザーにエディタ上でファイルを読み込み直すよう伝える (例: Neovim なら `:e`)。再度 review コマンドを実行したり、エディタを閉じるよう促してはならない
+- exit code 2: エディタが既に開いている。**追加アクションは不要**。ユーザーにエディタ上でファイルを読み込み直すよう伝える (例: Neovim なら `:e`)。再度 review コマンドを実行したり、エディタを閉じるよう促してはならない。ただし stderr が `--base` を未知の引数として拒否している場合は、エディタは開いていないので、`a` の更新が必要だとユーザーに伝える
 - exit code 3: ターミナルエミュレータが起動できなかった (macOS スリープ中などで 10s 内に起動失敗)。ロックファイルは残らないので、ユーザーにターミナルが利用可能になってから再実行を依頼する。自動でリトライしてはならない (スリープ状態が解消されない限り再失敗するため)
-- exit code 4: review pane がレビュー完了前に消えた (pane のプロセスが外部から kill されたなど)。ユーザーはまだレビューしていないので、承認の有無を判断せず `a ai pr-draft review` をバックグラウンドで再実行する。再実行も exit code 4 で終わったら、それ以上は再実行せずユーザーに報告する
+- exit code 4: review pane がレビュー完了前に消えた (pane のプロセスが外部から kill されたなど)。ユーザーはまだレビューしていないので、承認の有無を判断せず同じコマンドをバックグラウンドで再実行する。再実行も exit code 4 で終わったら、それ以上は再実行せずユーザーに報告する
 - exit code 5: submit するものが残っていない (watch-web から PR を作成した場合など)。diff に `submit: true` があっても Step 5 を実行せず、stdout の結果 (PR の URL など) を使って、作成済みの PR について Step 6 以降を続ける
+    - `review` に `--base` を渡していた場合は、stack に入れられなかった警告が出力されないので、Step 6 の前に `gh api "repos/<owner>/<repo>/pulls/<番号>" --jq '{base: .base.ref, stack}'` で確認する。base が `stack_parent_branch` で `stack` があるか、下段 PR が merge 済みで base が default branch なら正常。それ以外は base と stack の状態を最終報告でユーザーに伝える。復旧 command は作らない
 
 **polling 禁止**: バックグラウンドで起動した後は `<task-notification>` の完了通知が届くまで何もしない。`while`/`sleep` ループや出力ファイルの繰り返し読み取りで進捗確認してはならない。これは `a ai pr-draft review` だけでなく `a ai review wait` や `gh pr checks --watch` など本スキル内のすべてのバックグラウンドコマンドに共通。
 

@@ -46,6 +46,7 @@ EOF
 ```yaml
 ---
 title: 'PRタイトル'
+base: '<下段の branch>' # review に --base を渡したときだけ存在
 steps:
     ready-for-translation: false # english_output が true のときだけ存在
     submit: false
@@ -53,6 +54,7 @@ steps:
 ```
 
 - `title`: PR のタイトル (submit 時に使用)
+- `base`: PR の base branch。`review --base` が記録する。submit の `--base` はこの値より優先される
 - `steps.ready-for-translation`: `english_output` が true のときだけ存在する。ドラフト承認フラグ。true になったら翻訳を実行する。`english_output` が true の repo では翻訳は**必須**であり、submit 時に日本語が含まれているとエラーになる
 - `steps.submit`: true にするとエディタ終了時にファイルのハッシュが保存される。submit 時にハッシュが一致しないと失敗する (改ざん防止)
 
@@ -103,7 +105,7 @@ diff の内容で以下に振り分ける。
 
 ### 修正指示の場合
 
-修正のみ行い**翻訳は行わない**。ユーザーが本文に書き込んだコメント行は対応後に削除する。修正後は通常フローでは再度 `a ai pr-draft review` をバックグラウンドで実行し、vibe mode では create-pr skill の Step 3 に戻る。
+修正のみ行い**翻訳は行わない**。ユーザーが本文に書き込んだコメント行は対応後に削除する。修正後は通常フローでは create-pr skill の Step 3 の `review` コマンドをバックグラウンドで再実行し、vibe mode では create-pr skill の Step 3 に戻る。
 
 diff が `(no edits)` なら対応するものがないので、ユーザーに何を変更するか確認する。
 
@@ -111,6 +113,6 @@ diff が `(no edits)` なら対応するものがないので、ユーザーに�
 
 `english_output` が false のリポジトリでは翻訳は発生しない。この節は読み飛ばす。
 
-`english_output` が true のリポジトリでは翻訳必須。`steps.ready-for-translation: true` になったら title と body を英語に翻訳し、`steps.ready-for-translation` と `steps.submit` を false に変更して保存。通常フローでは `a ai pr-draft review` をバックグラウンドで実行し、vibe mode では create-pr skill の Step 5 に進む。すでに英語に翻訳済みなら再翻訳しない。
+`english_output` が true のリポジトリでは翻訳必須。`steps.ready-for-translation: true` になったら title と body を英語に翻訳し、`steps.ready-for-translation` と `steps.submit` を false に変更して保存。通常フローでは create-pr skill の Step 3 の `review` コマンドをバックグラウンドで実行し、vibe mode では create-pr skill の Step 5 に進む。すでに英語に翻訳済みなら再翻訳しない。
 
 翻訳ルールは `references/translate-rules.md` を読んで従う。
