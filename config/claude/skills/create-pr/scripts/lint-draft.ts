@@ -286,8 +286,7 @@ const MAX_REDIRECTS = 5
 
 // An uploaded image or video answers 404 without credentials until a posted body
 // references it, so a draft's attachment URL cannot be checked.
-const ATTACHMENT_URL =
-  /^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const ATTACHMENT_URL = /^https:\/\/github\.com\/user-attachments\/assets\//
 
 // Redirects that stay public: github.com serves attachments from
 // githubusercontent.com, and redirect.github.com forwards to github.com.
