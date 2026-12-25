@@ -385,7 +385,6 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
   // (~967K for Sonnet 5), so compact earlier than the tuned window.
   autoCompactWindow: 300000,
 
-  // Sonnet at xhigh beats Opus at medium https://www.anthropic.com/news/claude-sonnet-5
-  model: 'sonnet[1m]',
-  effortLevel: 'xhigh',
+  model: 'opus[1m]',
+  effortLevel: 'high',
 }
