@@ -10,7 +10,7 @@
 "core:node" = "26.13.1"
 "core:ruby" = "4.0.10"
 "core:go" = "1.27.5"
-"core:bun" = "1.4.5"
+"core:bun" = "1.5.0"
 # The Claude and Codex skill sync hook uses Perl's core Fcntl module for locking.
 "aqua:skaji/relocatable-perl" = "5.44.0"
 # Renovate only recognizes vfox tools by registry name, not by plugin repository.
