@@ -319,6 +319,13 @@ local obsidianVaultPath = env('OBSIDIAN_VAULT_PATH');
         ],
       },
     ],
+    Interrupt: [
+      {
+        hooks: [
+          { type: 'command', command: 'a agent hook event interrupt', timeout: 60 },
+        ],
+      },
+    ],
     SessionEnd: [
       {
         hooks: [
