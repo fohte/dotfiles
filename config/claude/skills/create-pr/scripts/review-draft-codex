@@ -111,9 +111,9 @@ done
 "${probe_env_args[@]}" "$codex_path" debug models --bundled > "$bundled_catalog"
 jq -e --arg model "$model" '[.models[] | select(.slug == $model)] | length == 1' \
   "$bundled_catalog" > /dev/null || {
-  echo "Error: unable to inspect the configured Codex model metadata." >&2
-  exit 3
-}
+    echo "Error: unable to inspect the configured Codex model metadata." >&2
+    exit 3
+  }
 
 # Codex registers model-metadata tools outside its feature gates, so the
 # isolated request must remove those registrations before the CLI starts.
