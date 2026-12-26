@@ -9,7 +9,7 @@
 # Language versions
 "core:node" = "26.13.1"
 "core:ruby" = "4.0.10"
-"core:go" = "1.27.4"
+"core:go" = "1.27.5"
 "core:bun" = "1.4.5"
 # The Claude and Codex skill sync hook uses Perl's core Fcntl module for locking.
 "aqua:skaji/relocatable-perl" = "5.44.0"
@@ -46,22 +46,22 @@
 "aqua:hairyhenderson/gomplate" = "5.3.1"
 "aqua:mozilla/sccache" = "0.19.0"
 "npm:@mermaid-js/mermaid-cli" = "latest"
-"github:ast-grep/ast-grep" = "0.51.3"
+"github:ast-grep/ast-grep" = "0.51.4"
 "github:rtk-ai/rtk" = "1.2.1"
 "aqua:suzuki-shunsuke/pinact" = "5.0.2"
-"aqua:tree-sitter/tree-sitter" = "0.27.2"
-"aqua:hashicorp/terraform" = "1.17.2"
+"aqua:tree-sitter/tree-sitter" = "0.27.3"
+"aqua:hashicorp/terraform" = "1.17.3"
 "github:DeusData/codebase-memory-mcp" = "0.13.0"
 "aqua:google/go-jsonnet" = "0.22.0"
 "github:mizchi/similarity" = "0.5.0"
-"core:python" = ["3.15.2", "3.13.13"]
-"github:aquaproj/aqua" = "2.66.1"
+"core:python" = ["3.15.3", "3.13.13"]
+"github:aquaproj/aqua" = "2.66.2"
 "github:tomasz-tomczyk/crit" = "0.23.0"
 # mise extracts the tarball's AppleDouble xattr entries as ._* files inside the
 # signed .app, which breaks its code signature and makes Gatekeeper report the
 # app as damaged.
 "github:zenbu-labs/terminal-browser" = { version = "0.15.9", postinstall = "find \"$MISE_TOOL_INSTALL_PATH\" -name '._*' -delete && \"$(dot path)/config/mise/scripts/terminal-browser-pin-profile\" \"$MISE_TOOL_INSTALL_PATH\" && \"$(dot path)/config/mise/scripts/terminal-browser-decline-skills\"" }
-"github:shell-pool/shpool" = "0.11.7"
+"github:shell-pool/shpool" = "0.11.8"
 "github:Morantron/tmux-fingers" = "2.7.1"
 # config/claude/skills/gws-* are copied from this version's repo; re-run
 # `nlx skills add googleworkspace/cli -a claude-code -g -y --copy -s <skills>` when bumping.
