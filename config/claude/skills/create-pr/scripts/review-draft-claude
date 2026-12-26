@@ -161,9 +161,9 @@ fi
 if [[ -z "$auth_token" ]]; then
   jq -e '.loggedIn == true' \
     "$auth_status_file" > /dev/null || {
-    echo "Error: Claude draft review requires an active login." >&2
-    exit 3
-  }
+      echo "Error: Claude draft review requires an active login." >&2
+      exit 3
+    }
 fi
 
 printf '{"mcpServers":{}}\n' > "$mcp_config_file"
