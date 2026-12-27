@@ -148,6 +148,9 @@ if match_tag claude; then
       [ -d "$skill" ] && claude_skills+=("$skill")
     done
     sym "${claude_skills[@]}" ~/.claude/skills
+    # Claude Code loads a plugin placed in the skill root. Codex reads
+    # ~/.agents/skills, so the mod stays out of there.
+    sym config/claude/mods/skill-replay-index ~/.claude/skills/skill-replay-index
   fi
   # Link public skills individually so overlay links never write into this
   # checkout through the Claude skill root.
