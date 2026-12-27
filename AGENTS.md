@@ -41,6 +41,7 @@ linked worktree (`.worktrees/<name>` など) からの `dot deploy` / `dot refre
 - **`config/agents/AGENTS.md`** → `~/.claude/CLAUDE.md` と `~/.codex/AGENTS.md` (同一ファイルへの symlink): Claude Code / Codex 共通のグローバル指示。エンジン固有の指示は含めない
 - **`rules/<name>.md`** → `~/.claude/rules/`: Claude Code だけが読むグローバル指示 (Codex には見えない)
 - **`skills/<name>/SKILL.md`**: 特定タスク用の skill。`description` で trigger 条件を書く
+- **`mods/<name>/`**: hooks module で Claude Code の挙動を変える mod。`~/.claude/skills/<name>` への symlink だけで読み込まれる。追加・削除は `symlinks` を直して `dot deploy -t claude` を流すまで反映されない
 - **`contexts/<name>/{config.yaml,template.md}`**: SessionStart hook (`gen-claude-template context`) で動的にレンダされ、Claude Code と Codex (`config/codex/install-hooks` が登録) の両方のセッション冒頭に注入される。エンジン固有の内容は書かない。`config.yaml` の `variables` に shell コマンドを書き、`template.md` (gomplate) でレンダする。マシン依存・gitignored な値 (例: `dot role get repo`) を public repo に書かずにエージェントへ渡したいときに使う
 - **`settings.jsonnet`**: 権限・hook 設定 (`~/.claude/settings.json` にビルド)
 - **`config/mcp/mcp-servers.jsonnet`**: Claude Code / Codex 共通の MCP サーバ定義。各エンジン用に投影して install される

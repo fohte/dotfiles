@@ -1,0 +1,5 @@
+{
+  "name": "skill-replay-index",
+  "version": "0.1.0",
+  "description": "Replace the skill instructions replayed after compaction with a list of skill names to reload on demand."
+}
