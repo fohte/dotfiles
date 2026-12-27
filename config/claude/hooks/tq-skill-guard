@@ -68,14 +68,10 @@ if {
   exit 0
 fi
 
-metadata=$(jq -r '[.session_id, .agent_id, .transcript_path] | map(if . == null or . == "" then "__EMPTY__" else . end) | @tsv' <<< "$input")
-IFS=$'\t' read -r session_id agent_id transcript_path <<< "$metadata"
-session_id=${session_id//__EMPTY__/}
+metadata=$(jq -r '[.agent_id, .transcript_path] | map(if . == null or . == "" then "__EMPTY__" else . end) | @tsv' <<< "$input")
+IFS=$'\t' read -r agent_id transcript_path <<< "$metadata"
 agent_id=${agent_id//__EMPTY__/}
 transcript_path=${transcript_path//__EMPTY__/}
-case "$session_id" in
-  *[!a-zA-Z0-9_-]*) session_id= ;;
-esac
 case "$agent_id" in
   *[!a-zA-Z0-9_-]*) agent_id= ;;
 esac
@@ -87,7 +83,12 @@ fi
 transcript_has_skill() {
   local path=$1
   local skill=$2
-  [ -n "$path" ] && [ -r "$path" ] && jq -nR -e --arg skill "$skill" '
+  local boundary
+  [ -n "$path" ] && [ -r "$path" ] || return 1
+  # Compaction drops skill instructions from context, so calls made before it do not count.
+  boundary=$(LC_ALL=C grep -aFbo '"subtype":"compact_boundary"' "$path" | tail -n 1)
+  boundary=${boundary%%:*}
+  tail -c "+$((${boundary:-0} + 1))" "$path" | jq -nR -e --arg skill "$skill" '
     first(
       inputs
       | fromjson?
@@ -101,26 +102,12 @@ transcript_has_skill() {
           )
         )
     )
-  ' "$path" > /dev/null 2>&1
+  ' > /dev/null 2>&1
 }
 
 skill_invoked() {
   local skill=$1
-  local cache_file=
-  if [ -n "${AGENT_TMPDIR:-}" ] && [ -n "$session_id" ]; then
-    cache_file="$AGENT_TMPDIR/tq-skill-guard.$session_id.$agent_id.$skill"
-    if [ -f "$cache_file" ]; then
-      return 0
-    fi
-  fi
-
-  if transcript_has_skill "$transcript_path" "$skill" || transcript_has_skill "$agent_transcript_path" "$skill"; then
-    if [ -n "$cache_file" ]; then
-      : > "$cache_file"
-    fi
-    return 0
-  fi
-  return 1
+  transcript_has_skill "$transcript_path" "$skill" || transcript_has_skill "$agent_transcript_path" "$skill"
 }
 
 missing_skills=()
