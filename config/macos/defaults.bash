@@ -37,6 +37,7 @@ apply() {
     case "$domain" in
       com.apple.dock) app="Dock" ;;
       com.apple.finder) app="Finder" ;;
+      eu.exelban.Stats) app="Stats" ;;
       *) app="" ;;
     esac
     if [[ -n "$app" ]]; then
@@ -133,12 +134,21 @@ apply NSGlobalDomain AppleInterfaceStyle -string Dark
 # Hide the Spotlight icon (Spotlight stores its menu bar state under com.apple.campo, not com.apple.Spotlight)
 apply com.apple.campo "NSStatusItem VisibleCC Item-0" -bool false
 
+# -- Stats --
+
+# shellcheck source=stats.bash disable=SC1091 # The helper path is resolved relative to this script at runtime.
+source "$(dirname "${BASH_SOURCE[0]}")/stats.bash"
+
 # -- Restart changed apps --
 
 if [[ ${#changed_apps[@]} -gt 0 ]]; then
-  echo "Restarting: ${changed_apps[*]}"
   for app in "${changed_apps[@]}"; do
-    killall "$app" 2> /dev/null || true
+    if [[ "$app" == "Stats" ]]; then
+      restart_stats
+    else
+      echo "Restarting: $app"
+      killall "$app" 2> /dev/null || true
+    fi
   done
 else
   echo "No changes needed."
