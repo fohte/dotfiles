@@ -512,8 +512,17 @@ rules:
       - pass: 'a agent vibe grant'
       - pass: 'a agent vibe grant session-a session-b'
 
-  # armyknife (`a`) readonly subcommands. Other mutating subcommands
-  # (a agent resume, etc) fall through to pass.
+  # Only changes the calling session's own status; `--until` and
+  # `--until-approved` just register when to resume it.
+  - allow: 'a ag|cc|agent status set *'
+    tests:
+      - allow: 'a agent status set done "waiting for the next instruction"'
+      - allow: 'a ag status set wait "waiting for merge" --until owner/repo#1'
+      - allow: 'a cc status set wait "waiting for approval" --until-approved owner/repo#1'
+      - pass: 'a agent status'
+
+  # armyknife (`a`) readonly subcommands. Mutating subcommands without a rule
+  # of their own (a agent resume, etc) fall through to pass.
   - allow: 'a cc|agent list|ls'
     tests:
       - allow: 'a cc list'
