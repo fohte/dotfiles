@@ -168,36 +168,33 @@ apply eu.exelban.Stats Battery_battery_hideAdditionalWhenFull -bool false
 
 # -- Restart changed apps --
 
+restart_stats() {
+  if ! osascript -e 'path to application "Stats"' > /dev/null 2>&1; then
+    echo "Stats is not installed; skipping restart."
+    return
+  fi
+  if ! pgrep -x Stats > /dev/null 2>&1; then
+    echo "Stats is not running; skipping restart."
+    return
+  fi
+
+  echo "Restarting: Stats"
+  killall Stats 2> /dev/null || true
+  while pgrep -x Stats > /dev/null 2>&1; do
+    sleep 0.1
+  done
+  open -g -a Stats
+}
+
 if [[ ${#changed_apps[@]} -gt 0 ]]; then
-  restartable_apps=()
-  restart_stats=false
   for app in "${changed_apps[@]}"; do
     if [[ "$app" == "Stats" ]]; then
-      if ! osascript -e 'path to application "Stats"' > /dev/null 2>&1; then
-        echo "Stats is not installed; skipping restart."
-      elif ! pgrep -x Stats > /dev/null 2>&1; then
-        echo "Stats is not running; skipping restart."
-      else
-        restart_stats=true
-      fi
+      restart_stats
     else
-      restartable_apps+=("$app")
+      echo "Restarting: $app"
+      killall "$app" 2> /dev/null || true
     fi
   done
-  if [[ ${#restartable_apps[@]} -gt 0 ]]; then
-    echo "Restarting: ${restartable_apps[*]}"
-    for app in "${restartable_apps[@]}"; do
-      killall "$app" 2> /dev/null || true
-    done
-  fi
-  if $restart_stats; then
-    echo "Restarting: Stats"
-    killall Stats 2> /dev/null || true
-    while pgrep -x Stats > /dev/null 2>&1; do
-      sleep 0.1
-    done
-    open -g -a Stats
-  fi
 else
   echo "No changes needed."
 fi
