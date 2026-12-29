@@ -3,9 +3,6 @@
 editor:
   terminal: ghostty
 
-notification:
-  enabled: false
-
 agent:
   bg_task_reminder:
     timeout: 10m
