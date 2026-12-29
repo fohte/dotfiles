@@ -136,7 +136,7 @@ apply com.apple.campo "NSStatusItem VisibleCC Item-0" -bool false
 
 # -- Stats --
 
-# shellcheck disable=SC1091
+# shellcheck source=stats.bash disable=SC1091 # The helper path is resolved relative to this script at runtime.
 source "$(dirname "${BASH_SOURCE[0]}")/stats.bash"
 
 # -- Restart changed apps --
