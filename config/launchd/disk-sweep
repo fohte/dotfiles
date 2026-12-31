@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Delete regenerable dev data that piles up, then warn when free space is low.
-# Runs weekly from com.fohte.disk-sweep; safe to run by hand.
+# Runs daily from com.fohte.disk-sweep; safe to run by hand.
 # Each step is independent: a missing tool or a failure skips only that step.
 #
-# Usage: disk-sweep [--dry-run]
+# Usage: disk-sweep [--dry-run] [--scheduled]
+#   --scheduled  sweep only when a week has passed or free space is below LOW_FREE_GB
 
 set -uo pipefail
 
@@ -12,10 +13,21 @@ CACHE_STALE_DAYS=30
 LOW_FREE_GB=100
 
 dry_run=false
-[[ "${1:-}" == "--dry-run" ]] && dry_run=true
+scheduled=false
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) dry_run=true ;;
+    --scheduled) scheduled=true ;;
+    *)
+      echo "unknown option: $arg" >&2
+      exit 2
+      ;;
+  esac
+done
 
 step() { echo "== $*"; }
 has() { command -v "$1" > /dev/null; }
+free_space_gb() { echo $(($(df -k / | awk 'NR==2 {print $4}') / 1024 / 1024)); }
 run() {
   if $dry_run; then
     echo "[dry-run] $*"
@@ -39,6 +51,15 @@ rm_paths() {
   done
   echo "$n paths, $((kb / 1024)) MB"
 }
+
+free_gb="$(free_space_gb)"
+stamp=~/.local/state/disk-sweep/last-sweep
+# 6.5 days, so a run that starts slightly early on the seventh day still counts as due.
+if $scheduled && ((free_gb >= LOW_FREE_GB)) && [[ -f "$stamp" && -n "$(find "$stamp" -mmin -9360)" ]]; then
+  echo "free: ${free_gb} GB, already swept this week"
+  exit 0
+fi
+run touch "$stamp"
 
 step "rust target not built for ${TARGET_STALE_DAYS} days"
 # cargo writes both markers into a target dir; CACHEDIR.TAG alone also matches .venv and ruff caches.
@@ -99,7 +120,7 @@ if ! pgrep -xq Resolve && [[ -d ~/Movies/CacheClip ]]; then
   find ~/Movies/CacheClip -mindepth 1 -maxdepth 1 | rm_paths --summary
 fi
 
-free_gb=$(($(df -k / | awk 'NR==2 {print $4}') / 1024 / 1024))
+free_gb="$(free_space_gb)"
 echo "free: ${free_gb} GB"
 if ((free_gb < LOW_FREE_GB)); then
   run osascript -e "display notification \"空きが ${free_gb} GB です。Downloads や Docker の volume などを手で整理してください\" with title \"disk-sweep\""

@@ -13,14 +13,12 @@
     <string>--</string>
     <string>/bin/zsh</string>
     <string>-lc</string>
-    <string>exec __LAUNCHD_DIR__/disk-sweep</string>
+    <string>exec __LAUNCHD_DIR__/disk-sweep --scheduled</string>
   </array>
 
-  <!-- Sunday 12:00; a missed run fires at the next wake. -->
+  <!-- Daily 12:00; a missed run fires at the next wake. -->
   <key>StartCalendarInterval</key>
   <dict>
-    <key>Weekday</key>
-    <integer>0</integer>
     <key>Hour</key>
     <integer>12</integer>
     <key>Minute</key>
