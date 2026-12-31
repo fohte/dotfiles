@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Delete regenerable dev data that piles up, then warn when free space is low.
+# Delete regenerable dev data and old archived Codex sessions, then warn when free space is low.
 # Runs daily from com.fohte.disk-sweep; safe to run by hand.
 # Each step is independent: a missing tool or a failure skips only that step.
 #
 # Usage: disk-sweep [--dry-run] [--scheduled]
 #   --scheduled  sweep only when a week has passed or free space is below LOW_FREE_GB
+#                (old Codex sessions are deleted on every run)
 
 set -uo pipefail
 
 TARGET_STALE_DAYS=14
 CACHE_STALE_DAYS=30
+CODEX_STALE_DAYS=30
+CODEX_DELETE_LIMIT=200
 LOW_FREE_GB=100
 
 dry_run=false
@@ -51,6 +54,37 @@ rm_paths() {
   done
   echo "$n paths, $((kb / 1024)) MB"
 }
+
+codex_db="$(printf '%s\n' ~/.codex/state_*.sqlite | sort -V | tail -1)"
+stale_codex_sessions() {
+  local resumable
+  resumable="$(a agent peer list | jq -ce '[.[].session_id]')" || return
+  # Deleting a session also deletes every session it spawned, whatever its age, so judge the whole tree.
+  sqlite3 -readonly "$codex_db" "
+    WITH RECURSIVE tree(root, id) AS (
+      SELECT id, id FROM threads WHERE id NOT IN (SELECT child_thread_id FROM thread_spawn_edges)
+      UNION
+      SELECT tree.root, e.child_thread_id FROM tree JOIN thread_spawn_edges e ON e.parent_thread_id = tree.id
+    )
+    SELECT root FROM tree LEFT JOIN threads t ON t.id = tree.id
+    GROUP BY root
+    HAVING min(coalesce(t.archived, 1)) = 1
+      AND max(coalesce(t.is_pinned, 0)) = 0
+      AND max(coalesce(t.updated_at, 0)) < unixepoch('now', '-${CODEX_STALE_DAYS} days')
+      AND max(tree.id IN (SELECT value FROM json_each('${resumable}'))) = 0
+    ORDER BY max(coalesce(t.updated_at, 0))
+    LIMIT ${CODEX_DELETE_LIMIT}"
+}
+# Runs before the gate below: each delete rescans every rollout (about 8 s of CPU),
+# so the backlog has to drain in small daily batches.
+if has codex && [[ -f "$codex_db" ]]; then
+  step "codex sessions archived and untouched for ${CODEX_STALE_DAYS} days"
+  for id in $(stale_codex_sessions); do
+    # A batch takes long enough for a session to be resumed or pinned before its turn.
+    $dry_run || [[ "$(stale_codex_sessions)" == *"$id"* ]] || continue
+    run taskpolicy -b codex delete --force "$id"
+  done
+fi
 
 free_gb="$(free_space_gb)"
 stamp=~/.local/state/disk-sweep/last-sweep
