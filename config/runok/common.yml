@@ -521,6 +521,15 @@ rules:
       - allow: 'a cc status set wait "waiting for approval" --until-approved owner/repo#1'
       - pass: 'a agent status'
 
+  # These only write cards that the user reads and answers in watch-web.
+  - allow: 'a ag|cc|agent todo|proposal add|edit|get|withdraw *'
+    tests:
+      - allow: 'a agent todo add'
+      - allow: 'a agent todo withdraw 1 --comment "no longer needed"'
+      - allow: 'a ag proposal edit 1'
+      - allow: 'a cc proposal withdraw 1'
+      - pass: 'a agent todo'
+
   # armyknife (`a`) readonly subcommands. Mutating subcommands without a rule
   # of their own (a agent resume, etc) fall through to pass.
   - allow: 'a cc|agent list|ls'
