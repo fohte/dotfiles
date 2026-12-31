@@ -149,7 +149,13 @@ forwardAgent: false
 #
 # Colima default behaviour: buildkit enabled
 # Default: {}
-docker: {}
+docker:
+  builder:
+    gc:
+      enabled: true
+      # Docker's default limit grows with the VM disk, letting the build cache
+      # take up most of it.
+      defaultMaxUsedSpace: 20GB
 
 # Virtual Machine type (krunkit, qemu, vz)
 # NOTE: this is macOS 13 only. For Linux and macOS <13.0, qemu is always used.
