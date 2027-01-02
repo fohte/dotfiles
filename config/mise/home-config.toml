@@ -8,7 +8,7 @@
 #
 # Language versions
 "core:node" = "26.15.1"
-"core:ruby" = "4.0.10"
+"core:ruby" = "4.1.0"
 "core:go" = "1.27.5"
 "core:bun" = "1.5.0"
 # The Claude and Codex skill sync hook uses Perl's core Fcntl module for locking.
