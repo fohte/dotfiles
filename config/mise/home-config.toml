@@ -43,7 +43,7 @@
 "npm:pnpm" = "12.21.0"
 "npm:opensrc" = "0.7.3"
 "aqua:charmbracelet/glow" = "3.0.0"
-"aqua:hairyhenderson/gomplate" = "5.3.2"
+"aqua:hairyhenderson/gomplate" = "5.3.3"
 "aqua:mozilla/sccache" = "0.19.0"
 "npm:@mermaid-js/mermaid-cli" = "latest"
 "github:ast-grep/ast-grep" = "0.51.4"
@@ -55,7 +55,7 @@
 "aqua:google/go-jsonnet" = "0.22.0"
 "github:mizchi/similarity" = "0.5.0"
 "core:python" = ["3.15.3", "3.13.13"]
-"github:aquaproj/aqua" = "2.66.5"
+"github:aquaproj/aqua" = "2.66.7"
 "github:tomasz-tomczyk/crit" = "0.23.0"
 # mise extracts the tarball's AppleDouble xattr entries as ._* files inside the
 # signed .app, which breaks its code signature and makes Gatekeeper report the
